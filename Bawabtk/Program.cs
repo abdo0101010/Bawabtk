@@ -58,6 +58,21 @@ builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPaymentProvider, C
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPaymentService, CleanArchitecture.Service.Services.Payment.PaymentService>();
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IProgressService, CleanArchitecture.Service.Services.Progress.ProgressService>();
 
+// Password reset and refresh tokens (appsettings.json -> "Security").
+var accountSecuritySettings = new CleanArchitecture.Service.Security.AccountSecuritySettings();
+builder.Configuration.GetSection("Security").Bind(accountSecuritySettings);
+builder.Services.AddSingleton(accountSecuritySettings);
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IAccountSecurityService, CleanArchitecture.Service.Services.Account.AccountSecurityService>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.ICenterService, CleanArchitecture.Service.Services.Center.CenterService>();
+
+// Notifications (appsettings.json -> "Notifications"): the API writes the log rows and n8n
+// does the actual WhatsApp delivery.
+var notificationSettings = new CleanArchitecture.Service.Notifications.NotificationSettings();
+builder.Configuration.GetSection("Notifications").Bind(notificationSettings);
+builder.Services.AddSingleton(notificationSettings);
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.INotificationDispatcher, CleanArchitecture.Service.Notifications.N8nNotificationDispatcher>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.INotificationService, CleanArchitecture.Service.Services.Notifications.NotificationService>();
+
 builder.Services.AddSwaggerGen(c =>
 {
     c.CustomSchemaIds(type => type.FullName?.Replace('+', '_'));

@@ -26,6 +26,21 @@ namespace CleanArchitecture.Core.Interfaces
 
         /// <summary>Same check, starting from the lesson the request names.</summary>
         Task<bool> StudentEnrolledInLessonAsync(Guid lessonGuid);
+
+        /// <summary>True when the caller created the center (centers have no teacher column).</summary>
+        Task<bool> TeacherOwnsCenterAsync(Guid centerGuid);
+
+        /// <summary>True when the caller created the center the room belongs to.</summary>
+        Task<bool> TeacherOwnsRoomAsync(Guid roomGuid);
+
+        /// <summary>True when the session's course belongs to the caller.</summary>
+        Task<bool> TeacherOwnsSessionAsync(Guid sessionGuid);
+
+        /// <summary>True when the assistant link is one of the caller's own.</summary>
+        Task<bool> TeacherOwnsAssistantLinkAsync(Guid teacherAssistantGuid);
+
+        /// <summary>True when the student is enrolled in one of the caller's courses.</summary>
+        Task<bool> TeacherTeachesStudentAsync(Guid studentProfileGuid);
         Task<bool> ParentIsSelfAsync(Guid parentProfileGuid);
         Task<bool> ParentOwnsChildAsync(Guid studentProfileGuid);
 
