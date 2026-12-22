@@ -1,11 +1,14 @@
 ﻿using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.QuestionOptionImplemention;
+using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bawabtk.REPR.EndPoints.QuestionOption.Delete
 {
+    [Authorize(Roles = "Teacher")]
     public class QuestionOption(BawabtkFactory<QuestionOptionOperationContract, QuestionOptionContract> bawabtkFactory)
         : EndpointsAsync.WithRequest<QuestionOptionRequest>.WithActionResult
     {
@@ -15,6 +18,7 @@ namespace Bawabtk.REPR.EndPoints.QuestionOption.Delete
         {
            if(request == null || request.OptionId == Guid.Empty)
                 throw new ResultException("cannot send null OptionId", ((int)System.Net.HttpStatusCode.BadRequest));
+            if (!await HttpContext.Guard().TeacherOwnsOptionAsync(request.OptionId)) return Forbid();
             var Service = _bawabtkFactory.Build(nameof(CleanArchitecture.Core.Entites.QuestionOption.QuestionOption));
             await Service.Delete(request.OptionId);
          

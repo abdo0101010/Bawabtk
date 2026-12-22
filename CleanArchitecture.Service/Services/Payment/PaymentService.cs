@@ -1,0 +1,471 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using CleanArchitecture.Core.Entites.Payments;
+using CleanArchitecture.Core.Interfaces;
+using CleanArchitecture.Service.Payments;
+using huzcodes.Extensions.Exceptions;
+using huzcodes.Persistence.Interfaces.Repositories;
+using static CleanArchitecture.Core.Entites.Enums;
+using CourseEntity = CleanArchitecture.Core.Entites.Courses.Course;
+using EnrollmentEntity = CleanArchitecture.Core.Entites.Enrollment.Enrollment;
+using PaymentEntity = CleanArchitecture.Core.Entites.Payments.Payment;
+using PeriodEntity = CleanArchitecture.Core.Entites.Subscriptions.SubscriptionPeriod;
+using StudentProfileEntity = CleanArchitecture.Core.Entites.Student.StudentProfile;
+
+namespace CleanArchitecture.Service.Services.Payment
+{
+    /// <summary>
+    /// The money flow: a pending row and a checkout link, then one idempotent webhook that
+    /// turns the row into a paid subscription. The gateway itself sits behind IPaymentProvider.
+    /// </summary>
+    public class PaymentService(
+        IRepository<StudentProfileEntity> studentRepo,
+        IRepository<CourseEntity> courseRepo,
+        IRepository<EnrollmentEntity> enrollmentRepo,
+        IRepository<PaymentEntity> paymentRepo,
+        IRepository<PeriodEntity> periodRepo,
+        IPaymentProvider paymentProvider,
+        PaymentSettings settings) : IPaymentService
+    {
+        private readonly IRepository<StudentProfileEntity> _studentRepo = studentRepo;
+        private readonly IRepository<CourseEntity> _courseRepo = courseRepo;
+        private readonly IRepository<EnrollmentEntity> _enrollmentRepo = enrollmentRepo;
+        private readonly IRepository<PaymentEntity> _paymentRepo = paymentRepo;
+        private readonly IRepository<PeriodEntity> _periodRepo = periodRepo;
+        private readonly IPaymentProvider _paymentProvider = paymentProvider;
+        private readonly PaymentSettings _settings = settings;
+
+        public async Task<PaymentCheckoutResult> CheckoutAsync(Guid studentProfileGuid, Guid courseGuid)
+        {
+            if (studentProfileGuid == Guid.Empty)
+                throw new ResultException("student id is required", (int)HttpStatusCode.BadRequest);
+
+            if (courseGuid == Guid.Empty)
+                throw new ResultException("course id is required", (int)HttpStatusCode.BadRequest);
+
+            var student = await _studentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Student.Specefication.ReadByIdSpecification(studentProfileGuid));
+
+            if (student == null)
+                throw new ResultException("the student is not found", (int)HttpStatusCode.NotFound);
+
+            var course = await _courseRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Courses.Specification.ReadByIdSpecification(courseGuid));
+
+            if (course == null)
+                throw new ResultException("the course is not found", (int)HttpStatusCode.NotFound);
+
+            if (!course.IsPublished)
+                throw new ResultException("this course is not published yet", (int)HttpStatusCode.BadRequest);
+
+            var alreadyActive = await _enrollmentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadActiveByStudentAndCourseSpecification(student.Id, course.Id));
+
+            if (alreadyActive != null)
+                throw new ResultException("this student is already subscribed to this course", (int)HttpStatusCode.BadRequest);
+
+            var subscriptionType = MapSubscriptionType(course.CourseType);
+            var createdBy = student.User?._UserId ?? studentProfileGuid;
+            var amount = course.Price;
+            var currency = string.IsNullOrWhiteSpace(_settings.Currency) ? "EGP" : _settings.Currency;
+
+            // A free course needs no gateway.
+            if (amount <= 0)
+            {
+                var freeEnrollment = new EnrollmentEntity(student.Id, course.Id, subscriptionType, 0, createdBy, EndsAt(DateTimeOffset.Now))
+                {
+                    Status = EnrollmentStatus.Active
+                };
+                var saved = await _enrollmentRepo.AddAsync(freeEnrollment);
+                await AddPeriodAsync(saved.Id, subscriptionType, 0, DateTimeOffset.Now, createdBy);
+
+                return new PaymentCheckoutResult
+                {
+                    PaymentId = Guid.Empty,
+                    PaymentUrl = null,
+                    Amount = 0,
+                    Currency = currency,
+                    AlreadyActive = true
+                };
+            }
+
+            // Reuse the enrollment row of an unpaid earlier attempt instead of piling up rows.
+            var enrollment = await _enrollmentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadPendingByStudentAndCourseSpecification(student.Id, course.Id));
+
+            if (enrollment == null)
+            {
+                var newEnrollment = new EnrollmentEntity(student.Id, course.Id, subscriptionType, 0, createdBy, null)
+                {
+                    Status = EnrollmentStatus.Pending
+                };
+                enrollment = await _enrollmentRepo.AddAsync(newEnrollment);
+            }
+
+            var payment = new PaymentEntity(enrollment.Id, amount, PaymentMethod.Card, createdBy, currency)
+            {
+                Provider = _paymentProvider.Name
+            };
+            payment = await _paymentRepo.AddAsync(payment);
+
+            var (firstName, lastName) = SplitName(student.User?.FullName);
+
+            try
+            {
+                var link = await _paymentProvider.CreatePaymentLinkAsync(new PaymentLinkRequest
+                {
+                    PaymentId = payment._PaymentId,
+                    CourseId = course._CourseId,
+                    StudentId = student._StudentProfileId,
+                    ItemName = course.Title,
+                    Amount = amount,
+                    Currency = currency,
+                    CustomerFirstName = firstName,
+                    CustomerLastName = lastName,
+                    CustomerEmail = student.User?.Email,
+                    CustomerPhone = student.User?.PhoneNumber
+                });
+
+                payment.ProviderReference = Trim(link.ProviderReference, 100);
+                payment.ModifiedOn = DateTimeOffset.Now;
+                await _paymentRepo.UpdateAsync(payment);
+
+                return new PaymentCheckoutResult
+                {
+                    PaymentId = payment._PaymentId,
+                    PaymentUrl = link.Url,
+                    Amount = amount,
+                    Currency = currency,
+                    AlreadyActive = false
+                };
+            }
+            catch (Exception ex)
+            {
+                payment.Status = PaymentStatus.Failed;
+                payment.FailureReason = Trim(ex.Message, 300);
+                payment.ModifiedOn = DateTimeOffset.Now;
+                await _paymentRepo.UpdateAsync(payment);
+
+                throw new ResultException($"could not create the payment link: {ex.Message}", (int)HttpStatusCode.BadGateway);
+            }
+        }
+
+        public async Task<bool> HandlePaidWebhookAsync(string rawBody)
+        {
+            if (string.IsNullOrWhiteSpace(rawBody))
+                return false;
+
+            JsonDocument document;
+            try
+            {
+                document = JsonDocument.Parse(rawBody);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+
+            using (document)
+            {
+                var root = document.RootElement;
+                var status = GetString(root, "status");
+
+                // The customer picked an async method (Fawry, Aman, ...): the paid webhook comes later.
+                if (string.Equals(status, "pending", StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                var transactionId = GetString(root, "transaction_id") ?? GetString(root, "transactionId");
+                var transactionKey = GetString(root, "transaction_key") ?? GetString(root, "transactionKey");
+                var paymentMethod = GetString(root, "payment_method") ?? GetString(root, "paymentMethod");
+                var signature = GetString(root, "transactionHashKey") ?? GetString(root, "hashKey");
+
+                if (!IsSignatureValid(transactionId, transactionKey, paymentMethod, signature))
+                    return false;
+
+                var payment = await FindPaymentAsync(GetString(root, "pay_load"), transactionKey);
+                if (payment == null)
+                    return false;
+
+                // Fawaterak retries; a paid row means the work is already done.
+                if (payment.Status == PaymentStatus.Paid)
+                    return true;
+
+                var paidAmount = GetDecimal(root, "paidAmount") ?? GetDecimal(root, "amount");
+                if (paidAmount.HasValue && paidAmount.Value != payment.Amount)
+                {
+                    payment.Status = PaymentStatus.Failed;
+                    payment.FailureReason = Trim($"the paid amount {paidAmount.Value} does not match the invoice {payment.Amount}", 300);
+                    payment.ModifiedOn = DateTimeOffset.Now;
+                    await _paymentRepo.UpdateAsync(payment);
+
+                    // Accepted so the gateway stops retrying; the row records why it was not activated.
+                    return true;
+                }
+
+                payment.Status = PaymentStatus.Paid;
+                payment.PaidAt = DateTimeOffset.Now;
+                payment.Method = MapMethod(paymentMethod) ?? payment.Method;
+                if (!string.IsNullOrWhiteSpace(transactionKey))
+                    payment.ProviderReference = Trim(transactionKey, 100);
+                payment.ModifiedOn = DateTimeOffset.Now;
+                await _paymentRepo.UpdateAsync(payment);
+
+                await ActivateEnrollmentAsync(payment);
+
+                return true;
+            }
+        }
+
+        public async Task<bool> HandleFailedWebhookAsync(string rawBody)
+        {
+            if (string.IsNullOrWhiteSpace(rawBody))
+                return false;
+
+            JsonDocument document;
+            try
+            {
+                document = JsonDocument.Parse(rawBody);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+
+            using (document)
+            {
+                var root = document.RootElement;
+                var transactionId = GetString(root, "transaction_id") ?? GetString(root, "transactionId");
+                var transactionKey = GetString(root, "transaction_key") ?? GetString(root, "transactionKey");
+                var paymentMethod = GetString(root, "payment_method") ?? GetString(root, "paymentMethod");
+                var signature = GetString(root, "hashKey") ?? GetString(root, "transactionHashKey");
+
+                if (!IsSignatureValid(transactionId, transactionKey, paymentMethod, signature))
+                    return false;
+
+                var payment = await FindPaymentAsync(GetString(root, "pay_load"), transactionKey);
+                if (payment == null)
+                    return false;
+
+                // A failure notice never undoes a payment that already went through.
+                if (payment.Status == PaymentStatus.Paid)
+                    return true;
+
+                payment.Status = PaymentStatus.Failed;
+                payment.FailureReason = Trim(GetString(root, "errorMessage") ?? "the payment failed at the gateway", 300);
+                payment.ModifiedOn = DateTimeOffset.Now;
+                await _paymentRepo.UpdateAsync(payment);
+
+                return true;
+            }
+        }
+
+        public async Task<List<StudentSubscriptionResult>> ReadMySubscriptionsAsync(Guid studentProfileGuid)
+        {
+            if (studentProfileGuid == Guid.Empty)
+                throw new ResultException("student id is required", (int)HttpStatusCode.BadRequest);
+
+            var student = await _studentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Student.Specefication.ReadByIdSpecification(studentProfileGuid));
+
+            if (student == null)
+                throw new ResultException("the student is not found", (int)HttpStatusCode.NotFound);
+
+            var enrollments = await _enrollmentRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadActiveByStudentIdSpecification(student.Id));
+
+            var now = DateTimeOffset.Now;
+
+            return enrollments.Select(enrollment =>
+            {
+                var period = enrollment.SubscriptionPeriods?
+                    .OrderByDescending(p => p.StartsAt)
+                    .FirstOrDefault();
+
+                return new StudentSubscriptionResult
+                {
+                    CourseId = enrollment.Course?._CourseId ?? Guid.Empty,
+                    CourseTitle = enrollment.Course?.Title ?? string.Empty,
+                    Status = enrollment.Status.ToString(),
+                    StartsAt = period?.StartsAt ?? enrollment.EnrolledAt,
+                    EndsAt = period?.EndsAt ?? enrollment.ExpiresAt,
+                    AmountPaid = enrollment.AmountPaid,
+                    IsActive = enrollment.Status == EnrollmentStatus.Active
+                               && (enrollment.ExpiresAt == null || enrollment.ExpiresAt > now)
+                };
+            }).ToList();
+        }
+
+        private async Task ActivateEnrollmentAsync(PaymentEntity payment)
+        {
+            var enrollment = await _enrollmentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadEnrollmentByIdSpecification(payment.EnrollmentId));
+
+            if (enrollment == null)
+                return;
+
+            var now = DateTimeOffset.Now;
+            var endsAt = EndsAt(now);
+
+            if (enrollment.Status != EnrollmentStatus.Active)
+            {
+                enrollment.Status = EnrollmentStatus.Active;
+                enrollment.AmountPaid = payment.Amount;
+                enrollment.EnrolledAt = now;
+                enrollment.ExpiresAt = endsAt;
+                enrollment.ModifiedOn = now;
+                await _enrollmentRepo.UpdateAsync(enrollment);
+            }
+
+            var existingPeriod = await _periodRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Subscriptions.Specification.ReadActiveByEnrollmentIdSpecification(enrollment.Id));
+
+            if (existingPeriod == null)
+                await AddPeriodAsync(enrollment.Id, enrollment.SubscriptionType, payment.Amount, now, payment.CreatedBy);
+        }
+
+        private async Task AddPeriodAsync(int enrollmentId, SubscriptionType subscriptionType, decimal price, DateTimeOffset startsAt, Guid createdBy)
+        {
+            var period = new PeriodEntity(enrollmentId, subscriptionType, price, startsAt, EndsAt(startsAt), createdBy);
+            await _periodRepo.AddAsync(period);
+        }
+
+        private async Task<PaymentEntity?> FindPaymentAsync(string? payLoad, string? transactionKey)
+        {
+            // pay_load is echoed on the webhook, so the payment id we sent comes straight back.
+            var paymentGuid = ReadPaymentIdFromPayLoad(payLoad);
+
+            if (paymentGuid.HasValue)
+            {
+                var byId = await _paymentRepo.FirstOrDefaultAsync(
+                    new CleanArchitecture.Core.Entites.Payments.Specification.ReadPaymentByIdSpecification(paymentGuid.Value));
+
+                if (byId != null)
+                    return byId;
+            }
+
+            if (string.IsNullOrWhiteSpace(transactionKey))
+                return null;
+
+            return await _paymentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Payments.Specification.ReadPaymentByProviderReferenceSpecification(transactionKey));
+        }
+
+        private static Guid? ReadPaymentIdFromPayLoad(string? payLoad)
+        {
+            if (string.IsNullOrWhiteSpace(payLoad))
+                return null;
+
+            try
+            {
+                using var document = JsonDocument.Parse(payLoad);
+                var value = GetString(document.RootElement, "payment_id");
+                return Guid.TryParse(value, out var paymentId) ? paymentId : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        private bool IsSignatureValid(string? transactionId, string? transactionKey, string? paymentMethod, string? signature)
+        {
+            var secret = _settings.Fawaterak?.WebhookHashKey;
+
+            var secretMissing = string.IsNullOrWhiteSpace(secret)
+                                || secret.StartsWith("PUT_", StringComparison.OrdinalIgnoreCase);
+
+            if (secretMissing)
+            {
+                // Without the vendor key nobody can prove the call came from Fawaterak.
+                return _settings.AllowUnsignedWebhooks;
+            }
+
+            if (string.IsNullOrWhiteSpace(signature))
+                return false;
+
+            var stringToSign = $"TransactionId={transactionId}&TransactionKey={transactionKey}&PaymentMethod={paymentMethod}";
+
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret!));
+            var expected = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(stringToSign))).ToLowerInvariant();
+
+            return CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(expected),
+                Encoding.UTF8.GetBytes(signature.Trim().ToLowerInvariant()));
+        }
+
+        private DateTimeOffset? EndsAt(DateTimeOffset startsAt)
+        {
+            return _settings.DefaultSubscriptionMonths > 0
+                ? startsAt.AddMonths(_settings.DefaultSubscriptionMonths)
+                : null;
+        }
+
+        private static SubscriptionType MapSubscriptionType(CourseType courseType)
+        {
+            return courseType switch
+            {
+                CourseType.OfflineCenterOnly => SubscriptionType.Offline,
+                CourseType.Hybrid => SubscriptionType.Hybrid,
+                _ => SubscriptionType.Online
+            };
+        }
+
+        private static PaymentMethod? MapMethod(string? gatewayMethod)
+        {
+            if (string.IsNullOrWhiteSpace(gatewayMethod))
+                return null;
+
+            var value = gatewayMethod.ToLowerInvariant();
+
+            if (value.Contains("fawry")) return PaymentMethod.Fawry;
+            if (value.Contains("wallet")) return PaymentMethod.Wallet;
+            if (value.Contains("bank") || value.Contains("transfer")) return PaymentMethod.BankTransfer;
+
+            return PaymentMethod.Card;
+        }
+
+        private static (string FirstName, string LastName) SplitName(string? fullName)
+        {
+            if (string.IsNullOrWhiteSpace(fullName))
+                return ("Student", "Bawabtk");
+
+            var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            return parts.Length == 1
+                ? (parts[0], "Bawabtk")
+                : (parts[0], string.Join(' ', parts.Skip(1)));
+        }
+
+        private static string? Trim(string? value, int maxLength)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return value;
+
+            return value.Length <= maxLength ? value : value[..maxLength];
+        }
+
+        private static string? GetString(JsonElement element, string name)
+        {
+            if (!element.TryGetProperty(name, out var value))
+                return null;
+
+            return value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Number => value.ToString(),
+                _ => null
+            };
+        }
+
+        private static decimal? GetDecimal(JsonElement element, string name)
+        {
+            var value = GetString(element, name);
+
+            return decimal.TryParse(value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : null;
+        }
+    }
+}

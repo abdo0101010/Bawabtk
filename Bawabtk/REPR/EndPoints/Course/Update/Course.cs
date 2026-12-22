@@ -1,13 +1,16 @@
 ﻿using Azure.Core;
 using CleanArchitecture.Service.Factories;
+using Bawabtk.Security;
 using CleanArchitecture.Shared.Contract.CourseImplemention;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Course.Update
 {
+    [Authorize(Roles = "Teacher")]
     public class Course(BawabtkFactory<CourseOperationContract, CourseContract> bawabtkFactory) : EndpointsAsync.WithRequest<CourseRequest>.WithActionResult<List<CourseResponse>>
     {
         private readonly BawabtkFactory<CourseOperationContract, CourseContract> _bawabtkFactory = bawabtkFactory;
@@ -16,6 +19,7 @@ namespace Bawabtk.REPR.EndPoints.Course.Update
         {
             if (request.CourseId == Guid.Empty)
                 throw new ResultException("cannot send nullable id", ((int)HttpStatusCode.BadRequest));
+            if (!await HttpContext.Guard().TeacherOwnsCourseAsync(request.CourseId)) return Forbid();
             var service = _bawabtkFactory.Build(nameof(CleanArchitecture.Core.Entites.Courses.Course));
             var oData = new CourseOperationContract()
             {

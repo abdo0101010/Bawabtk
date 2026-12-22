@@ -2,11 +2,13 @@
 using CleanArchitecture.Shared.Contract.AttendanceImplemention;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Students.ScanBarCode
 {
+    [Authorize(Roles = "Teacher,Assistant")]
     public class Student(AttendanceFactory<AttendanceOperationContract,AttendanceContract> factory)
         : EndpointsAsync.WithRequest<StudentRequest>.WithActionResult<StudentResponse>
     {

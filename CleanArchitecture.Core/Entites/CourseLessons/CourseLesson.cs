@@ -16,6 +16,7 @@ namespace CleanArchitecture.Core.Entites.CourseLessons
 
         // Relations
         public CourseModule Module { get; set; } = null!;
+        public List<LessonAttachment> Attachments { get; set; } = new();
 
         public CourseLesson() { } // ef core ctor
 

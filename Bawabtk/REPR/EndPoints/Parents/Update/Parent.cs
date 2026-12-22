@@ -1,5 +1,6 @@
 ﻿using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Service.Factories;
+using Bawabtk.Security;
 using CleanArchitecture.Shared.Contract.ParentImplemention;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
@@ -16,6 +17,7 @@ namespace Bawabtk.REPR.EndPoints.Parents.Update
         {
             if (request.ParentId == Guid.Empty||request==null)
                 throw new ResultException("cannot send nullable request", ((int)HttpStatusCode.BadRequest));
+            if (!HttpContext.Guard().IsTeacher && !await HttpContext.Guard().ParentIsSelfAsync(request.ParentId)) return Forbid();
             var service = _bawabtkFactory.Build(nameof(ParentProfile));
             var oData = new ParentOperationContract()
             {

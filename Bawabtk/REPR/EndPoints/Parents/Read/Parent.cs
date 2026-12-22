@@ -3,10 +3,12 @@ using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.ParentImplemention;
 using huzcodes.Endpoints.Abstractions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bawabtk.REPR.EndPoints.Parents.Read
 {
+    [Authorize(Roles = "Teacher")]
     public class Parent(BawabtkFactory<ParentOperationContract, ParentContract> bawabtkFactory) : EndpointsAsync.WithoutRequest.WithActionResult<ParentResponse>
     {
         private readonly BawabtkFactory<ParentOperationContract, ParentContract> _bawabtkFactory = bawabtkFactory;

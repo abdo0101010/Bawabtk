@@ -1,12 +1,15 @@
 ﻿using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.CourseLessonImplemention;
+using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.CourseLessson.Update.ModuleId
 {
+    [Authorize(Roles = "Teacher")]
     public class CourseLessson(BawabtkFactory<CourseLessonOperationContract, CourseLessonContract> bawabtkFactory) : EndpointsAsync.WithRequest<CourseLesssonRequest>.WithActionResult<CourseLesssonResponse>
     {
         private readonly BawabtkFactory<CourseLessonOperationContract, CourseLessonContract> _bawabtkFactory = bawabtkFactory;
@@ -15,6 +18,7 @@ namespace Bawabtk.REPR.EndPoints.CourseLessson.Update.ModuleId
         {
             if (request.CourseModuleId == Guid.Empty || request.CourseLessonId == Guid.Empty)
                 throw new ResultException("cannot send nullable request", ((int)HttpStatusCode.BadRequest));
+            if (!await HttpContext.Guard().TeacherOwnsLessonAsync(request.CourseLessonId)) return Forbid();
             var service = _bawabtkFactory.Build(nameof(CleanArchitecture.Core.Entites.CourseLessons.CourseLesson));
             await service.UpdateParentById(request.CourseModuleId, request.CourseLessonId);
             return Ok();

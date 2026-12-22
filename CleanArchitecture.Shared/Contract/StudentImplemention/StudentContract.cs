@@ -12,6 +12,7 @@ namespace CleanArchitecture.Shared.Contract.Student
         public string StudentName { get; set; } = string.Empty;
         public string UnifiedBarcode { get; set; } = string.Empty; 
         public string GradeLevel { get; set; } = string.Empty;
+        public string? ProfilePictureUrl { get; set; }
         public string Message { get; set; } = string.Empty;
     }
 }

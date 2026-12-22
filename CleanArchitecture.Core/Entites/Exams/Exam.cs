@@ -13,11 +13,14 @@ namespace CleanArchitecture.Core.Entites.Exams
         public decimal LowGradeAlertThreshold { get; set; }
         public DateTimeOffset ExamDate { get; set; }
         public bool IsOnline { get; set; }
+        public int DurationInMinutes { get; set; }
+        public int AttemptsAllowed { get; set; } = 1;
 
         // Relations
         public Course Course { get; set; } = null!;
         public List<ExamResult> ExamResults { get; set; } = new();
         public List<Question.Question> Questions { get; set; } = new();
+        public List<ExamAttempt> Attempts { get; set; } = new();
 
         public Exam() { } // ef core ctor
 

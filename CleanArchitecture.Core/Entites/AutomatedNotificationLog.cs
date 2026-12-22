@@ -10,7 +10,7 @@ namespace CleanArchitecture.Core.Entites
         public int StudentId { get; set; } // FK -> StudentProfile.Id
         public string RecipientPhone { get; set; } = string.Empty;
         public NotificationType NotificationType { get; set; }
-        public Guid? ReferenceEntityGuid { get; set; } // _SessionId or _ExamId
+        public int? ReferenceEntityId { get; set; } // OfflineSession.Id or Exam.Id, depends on NotificationType
         public string? PayloadJson { get; set; }
         public DeliveryStatus DeliveryStatus { get; set; }
         public string? ErrorMessage { get; set; }
@@ -25,14 +25,14 @@ namespace CleanArchitecture.Core.Entites
                                         string recipientPhone,
                                         NotificationType notificationType,
                                         Guid createdBy,
-                                        Guid? referenceEntityGuid = null,
+                                        int? referenceEntityId = null,
                                         string? payloadJson = null)
         {
             _NotificationLogId = Guid.NewGuid();
             StudentId = studentId;
             RecipientPhone = recipientPhone;
             NotificationType = notificationType;
-            ReferenceEntityGuid = referenceEntityGuid;
+            ReferenceEntityId = referenceEntityId;
             PayloadJson = payloadJson;
             DeliveryStatus = DeliveryStatus.Queued;
             CreatedBy = createdBy;

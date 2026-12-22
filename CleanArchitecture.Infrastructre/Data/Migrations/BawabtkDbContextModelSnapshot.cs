@@ -80,7 +80,7 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.HasIndex("SessionId", "StudentId")
                         .IsUnique();
 
-                    b.ToTable("AttendanceRecords");
+                    b.ToTable("AttendanceRecords", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.AutomatedNotificationLog", b =>
@@ -101,7 +101,8 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("ErrorMessage")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<Guid>("ModifiedBy")
                         .HasColumnType("uniqueidentifier");
@@ -117,10 +118,11 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.Property<string>("RecipientPhone")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
-                    b.Property<Guid?>("ReferenceEntityGuid")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int?>("ReferenceEntityId")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("datetimeoffset");
@@ -133,9 +135,103 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudentId");
+                    b.HasIndex("ReferenceEntityId");
 
-                    b.ToTable("AutomatedNotificationLogs");
+                    b.HasIndex("_NotificationLogId")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "NotificationType");
+
+                    b.ToTable("AutomatedNotificationLogs", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Centers.Center", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("_CenterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("_CenterId")
+                        .IsUnique();
+
+                    b.ToTable("Centers", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Centers.Room", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("Capacity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CenterId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("_RoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("_RoomId")
+                        .IsUnique();
+
+                    b.HasIndex("CenterId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Rooms", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.CourseLessons.CourseLesson", b =>
@@ -187,7 +283,63 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.HasIndex("ModuleId");
 
-                    b.ToTable("CourseLessons");
+                    b.ToTable("CourseLessons", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.CourseLessons.LessonAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LessonId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MimeType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("_LessonAttachmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LessonId");
+
+                    b.HasIndex("_LessonAttachmentId")
+                        .IsUnique();
+
+                    b.ToTable("LessonAttachments", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.CourseModules.CourseModule", b =>
@@ -227,7 +379,7 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.HasIndex("CourseId");
 
-                    b.ToTable("CourseModules");
+                    b.ToTable("CourseModules", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.Courses.Course", b =>
@@ -288,7 +440,7 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.HasIndex("_CourseId")
                         .IsUnique();
 
-                    b.ToTable("Courses");
+                    b.ToTable("Courses", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.Enrollment.Enrollment", b =>
@@ -343,12 +495,13 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("StudentId", "CourseId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Status] = 1");
 
-                    b.ToTable("Enrollments");
+                    b.ToTable("Enrollments", (string)null);
                 });
 
-            modelBuilder.Entity("CleanArchitecture.Core.Entites.ExamResult", b =>
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.ExamResults.ExamResult", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -402,10 +555,9 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.HasIndex("_ExamResultId")
                         .IsUnique();
 
-                    b.HasIndex("ExamId", "StudentId")
-                        .IsUnique();
+                    b.HasIndex("ExamId", "StudentId");
 
-                    b.ToTable("ExamResults");
+                    b.ToTable("ExamResults", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.Exams.Exam", b =>
@@ -416,6 +568,9 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("AttemptsAllowed")
+                        .HasColumnType("int");
+
                     b.Property<int>("CourseId")
                         .HasColumnType("int");
 
@@ -424,6 +579,9 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.Property<DateTimeOffset>("CreatedOn")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("DurationInMinutes")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("ExamDate")
                         .HasColumnType("datetimeoffset");
@@ -461,7 +619,60 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.HasIndex("_ExamId")
                         .IsUnique();
 
-                    b.ToTable("Exams");
+                    b.ToTable("Exams", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Exams.ExamAttempt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("ExamId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("Score")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("_ExamAttemptId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("_ExamAttemptId")
+                        .IsUnique();
+
+                    b.HasIndex("ExamId", "StudentId");
+
+                    b.ToTable("ExamAttempts", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.OfflineSession.OfflineSession", b =>
@@ -471,6 +682,9 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CenterId")
+                        .HasColumnType("int");
 
                     b.Property<string>("CenterName")
                         .IsRequired()
@@ -504,6 +718,9 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Property<DateTimeOffset>("ModifiedOn")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int?>("RoomId")
+                        .HasColumnType("int");
+
                     b.Property<string>("RoomNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -524,14 +741,18 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CenterId");
+
                     b.HasIndex("ClosedByUserId");
 
                     b.HasIndex("CourseId");
 
+                    b.HasIndex("RoomId");
+
                     b.HasIndex("_SessionId")
                         .IsUnique();
 
-                    b.ToTable("OfflineSessions");
+                    b.ToTable("OfflineSessions", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.ParentsProfile.ParentProfile", b =>
@@ -588,10 +809,130 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.HasIndex("_ParentProfileId")
                         .IsUnique();
 
-                    b.ToTable("ParentProfiles");
+                    b.ToTable("ParentProfiles", (string)null);
                 });
 
-            modelBuilder.Entity("CleanArchitecture.Core.Entites.Question", b =>
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Payments.Payment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<int>("EnrollmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("_PaymentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("_PaymentId")
+                        .IsUnique();
+
+                    b.HasIndex("EnrollmentId", "Status");
+
+                    b.ToTable("Payments", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Progress.LessonProgress", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LastPositionSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LessonId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("_LessonProgressId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LessonId");
+
+                    b.HasIndex("_LessonProgressId")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "LessonId")
+                        .IsUnique();
+
+                    b.ToTable("LessonProgresses", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Question.Question", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -631,10 +972,13 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.HasIndex("ExamId");
 
-                    b.ToTable("Questions");
+                    b.HasIndex("_QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("Questions", (string)null);
                 });
 
-            modelBuilder.Entity("CleanArchitecture.Core.Entites.QuestionOption", b =>
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.QuestionOption.QuestionOption", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -671,7 +1015,10 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.HasIndex("QuestionId");
 
-                    b.ToTable("QuestionOptions");
+                    b.HasIndex("_OptionId")
+                        .IsUnique();
+
+                    b.ToTable("QuestionOptions", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.Student.StudentProfile", b =>
@@ -733,7 +1080,7 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.HasIndex("_StudentProfileId")
                         .IsUnique();
 
-                    b.ToTable("StudentProfiles");
+                    b.ToTable("StudentProfiles", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.StudentAnswer", b =>
@@ -749,6 +1096,9 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.Property<DateTimeOffset>("CreatedOn")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("ExamAttemptId")
+                        .HasColumnType("int");
 
                     b.Property<int>("ExamResultId")
                         .HasColumnType("int");
@@ -776,13 +1126,216 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ExamAttemptId");
+
                     b.HasIndex("ExamResultId");
 
                     b.HasIndex("QuestionId");
 
                     b.HasIndex("SelectedOptionId");
 
-                    b.ToTable("StudentAnswers");
+                    b.HasIndex("_StudentAnswerId")
+                        .IsUnique();
+
+                    b.ToTable("StudentAnswers", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Subscriptions.SubscriptionPeriod", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("EnrollmentId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SubscriptionType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("_SubscriptionPeriodId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("_SubscriptionPeriodId")
+                        .IsUnique();
+
+                    b.HasIndex("EnrollmentId", "Status");
+
+                    b.ToTable("SubscriptionPeriods", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.TeacherAssistants.TeacherAssistant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssistantUserId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("TeacherId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("_TeacherAssistantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssistantUserId");
+
+                    b.HasIndex("_TeacherAssistantId")
+                        .IsUnique();
+
+                    b.HasIndex("TeacherId", "AssistantUserId")
+                        .IsUnique();
+
+                    b.ToTable("TeacherAssistants", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Users.PasswordResetToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("_PasswordResetTokenId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("_PasswordResetTokenId")
+                        .IsUnique();
+
+                    b.ToTable("PasswordResetTokens", (string)null);
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Users.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedByIp")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ModifiedOn")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("_RefreshTokenId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("_RefreshTokenId")
+                        .IsUnique();
+
+                    b.ToTable("RefreshTokens", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.Users.User", b =>
@@ -839,13 +1392,17 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("[Email] IS NOT NULL");
+
                     b.HasIndex("PhoneNumber")
                         .IsUnique();
 
                     b.HasIndex("_UserId")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.AttendanceRecord.AttendanceRecord", b =>
@@ -885,6 +1442,17 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Centers.Room", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.Centers.Center", "Center")
+                        .WithMany("Rooms")
+                        .HasForeignKey("CenterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Center");
+                });
+
             modelBuilder.Entity("CleanArchitecture.Core.Entites.CourseLessons.CourseLesson", b =>
                 {
                     b.HasOne("CleanArchitecture.Core.Entites.CourseModules.CourseModule", "Module")
@@ -894,6 +1462,17 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Module");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.CourseLessons.LessonAttachment", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.CourseLessons.CourseLesson", "Lesson")
+                        .WithMany("Attachments")
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lesson");
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.CourseModules.CourseModule", b =>
@@ -937,7 +1516,7 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Navigation("Student");
                 });
 
-            modelBuilder.Entity("CleanArchitecture.Core.Entites.ExamResult", b =>
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.ExamResults.ExamResult", b =>
                 {
                     b.HasOne("CleanArchitecture.Core.Entites.Exams.Exam", "Exam")
                         .WithMany("ExamResults")
@@ -973,8 +1552,32 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Exams.ExamAttempt", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.Exams.Exam", "Exam")
+                        .WithMany("Attempts")
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CleanArchitecture.Core.Entites.Student.StudentProfile", "Student")
+                        .WithMany("ExamAttempts")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Exam");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("CleanArchitecture.Core.Entites.OfflineSession.OfflineSession", b =>
                 {
+                    b.HasOne("CleanArchitecture.Core.Entites.Centers.Center", "Center")
+                        .WithMany()
+                        .HasForeignKey("CenterId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("CleanArchitecture.Core.Entites.Users.User", "ClosedByUser")
                         .WithMany()
                         .HasForeignKey("ClosedByUserId");
@@ -985,9 +1588,18 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("CleanArchitecture.Core.Entites.Centers.Room", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Center");
+
                     b.Navigation("ClosedByUser");
 
                     b.Navigation("Course");
+
+                    b.Navigation("Room");
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.ParentsProfile.ParentProfile", b =>
@@ -1001,7 +1613,37 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("CleanArchitecture.Core.Entites.Question", b =>
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Payments.Payment", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.Enrollment.Enrollment", "Enrollment")
+                        .WithMany("Payments")
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Progress.LessonProgress", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.CourseLessons.CourseLesson", "Lesson")
+                        .WithMany()
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CleanArchitecture.Core.Entites.Student.StudentProfile", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lesson");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Question.Question", b =>
                 {
                     b.HasOne("CleanArchitecture.Core.Entites.Exams.Exam", "Exam")
                         .WithMany("Questions")
@@ -1012,9 +1654,9 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Navigation("Exam");
                 });
 
-            modelBuilder.Entity("CleanArchitecture.Core.Entites.QuestionOption", b =>
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.QuestionOption.QuestionOption", b =>
                 {
-                    b.HasOne("CleanArchitecture.Core.Entites.Question", "Question")
+                    b.HasOne("CleanArchitecture.Core.Entites.Question.Question", "Question")
                         .WithMany("Options")
                         .HasForeignKey("QuestionId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1044,27 +1686,96 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.StudentAnswer", b =>
                 {
-                    b.HasOne("CleanArchitecture.Core.Entites.ExamResult", "ExamResult")
+                    b.HasOne("CleanArchitecture.Core.Entites.Exams.ExamAttempt", "ExamAttempt")
+                        .WithMany("Answers")
+                        .HasForeignKey("ExamAttemptId");
+
+                    b.HasOne("CleanArchitecture.Core.Entites.ExamResults.ExamResult", "ExamResult")
                         .WithMany()
                         .HasForeignKey("ExamResultId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("CleanArchitecture.Core.Entites.Question", "Question")
+                    b.HasOne("CleanArchitecture.Core.Entites.Question.Question", "Question")
                         .WithMany()
                         .HasForeignKey("QuestionId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("CleanArchitecture.Core.Entites.QuestionOption", "SelectedOption")
+                    b.HasOne("CleanArchitecture.Core.Entites.QuestionOption.QuestionOption", "SelectedOption")
                         .WithMany()
-                        .HasForeignKey("SelectedOptionId");
+                        .HasForeignKey("SelectedOptionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ExamAttempt");
 
                     b.Navigation("ExamResult");
 
                     b.Navigation("Question");
 
                     b.Navigation("SelectedOption");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Subscriptions.SubscriptionPeriod", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.Enrollment.Enrollment", "Enrollment")
+                        .WithMany("SubscriptionPeriods")
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.TeacherAssistants.TeacherAssistant", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.Users.User", "AssistantUser")
+                        .WithMany()
+                        .HasForeignKey("AssistantUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CleanArchitecture.Core.Entites.Users.User", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AssistantUser");
+
+                    b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Users.PasswordResetToken", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Users.RefreshToken", b =>
+                {
+                    b.HasOne("CleanArchitecture.Core.Entites.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Centers.Center", b =>
+                {
+                    b.Navigation("Rooms");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.CourseLessons.CourseLesson", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.CourseModules.CourseModule", b =>
@@ -1083,11 +1794,25 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Navigation("OfflineSessions");
                 });
 
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Enrollment.Enrollment", b =>
+                {
+                    b.Navigation("Payments");
+
+                    b.Navigation("SubscriptionPeriods");
+                });
+
             modelBuilder.Entity("CleanArchitecture.Core.Entites.Exams.Exam", b =>
                 {
+                    b.Navigation("Attempts");
+
                     b.Navigation("ExamResults");
 
                     b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Exams.ExamAttempt", b =>
+                {
+                    b.Navigation("Answers");
                 });
 
             modelBuilder.Entity("CleanArchitecture.Core.Entites.OfflineSession.OfflineSession", b =>
@@ -1100,7 +1825,7 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Navigation("Children");
                 });
 
-            modelBuilder.Entity("CleanArchitecture.Core.Entites.Question", b =>
+            modelBuilder.Entity("CleanArchitecture.Core.Entites.Question.Question", b =>
                 {
                     b.Navigation("Options");
                 });
@@ -1110,6 +1835,8 @@ namespace CleanArchitecture.Infrastructre.Data.Migrations
                     b.Navigation("AttendanceRecords");
 
                     b.Navigation("Enrollments");
+
+                    b.Navigation("ExamAttempts");
 
                     b.Navigation("ExamResults");
 

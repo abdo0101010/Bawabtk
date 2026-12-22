@@ -17,10 +17,14 @@ namespace CleanArchitecture.Core.Entites.OfflineSession
         public DateTimeOffset? ClosedAt { get; set; }
         public int? ClosedByUserId { get; set; } // FK -> User.Id
         public bool IsAbsenceWebhookTriggered { get; set; }
+        public int? CenterId { get; set; } // FK -> Center.Id
+        public int? RoomId { get; set; }   // FK -> Room.Id
 
         // Relations
         public Course Course { get; set; } = null!;
         public User? ClosedByUser { get; set; }
+        public CleanArchitecture.Core.Entites.Centers.Center? Center { get; set; }
+        public CleanArchitecture.Core.Entites.Centers.Room? Room { get; set; }
         public List<Core.Entites.AttendanceRecord.AttendanceRecord> AttendanceRecords { get; set; } = new();
 
         public OfflineSession() { } // ef core ctor

@@ -23,8 +23,20 @@ namespace CleanArchitecture.Service.Services.User
             if (oContract == null)
                 throw new ResultException("cannot send empty user", (int)HttpStatusCode.BadRequest);
 
-            var spec = new ReadByEmailSpecifition(oContract.Email);
-            var user = await _userrepo.FirstOrDefaultAsync(spec);
+            // The identifier is not always an email: a student can sign up with a phone
+            // number and no email, and the client sends one field for both.
+            var identifier = (oContract.Email ?? string.Empty).Trim();
+            if (identifier.Length == 0)
+                identifier = (oContract.PhoneNumber ?? string.Empty).Trim();
+
+            if (identifier.Length == 0)
+                throw new ResultException("you must send an email or a phone number", (int)HttpStatusCode.BadRequest);
+
+            // Email first, then the same value as a phone number.
+            var user = await _userrepo.FirstOrDefaultAsync(new ReadByEmailSpecifition(identifier));
+
+            if (user == null)
+                user = await _userrepo.FirstOrDefaultAsync(new ReadByPhoneSpecification(identifier));
 
             if (user == null)
                 throw new ResultException("password or email is invaild", (int)HttpStatusCode.Unauthorized);
@@ -52,9 +64,12 @@ namespace CleanArchitecture.Service.Services.User
             {
                 new Claim(ClaimTypes.NameIdentifier, targetGuid.ToString()),
                 new Claim(ClaimTypes.Name, user.FullName),
-                new Claim(ClaimTypes.Email, user.Email),
                 new Claim(ClaimTypes.Role, user.Role.ToString())
             };
+
+            // A student registered with a phone and no email has no email claim to add.
+            if (!string.IsNullOrWhiteSpace(user.Email))
+                userInfo.Add(new Claim(ClaimTypes.Email, user.Email));
 
             var jwttoken = new JwtSecurityToken(
                 claims: userInfo,

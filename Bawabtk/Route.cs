@@ -22,6 +22,20 @@
             public const string UpdateStudentParentId = ParentRoutes.BaseUrl + ReadById;
             public const string ReadStudentByParentId = ParentRoutes.ReadById + "/{StudentId}";
         }
+        public static class ProgressRoutes
+        {
+            public const string LessonProgress = CourseLessoneRoutes.ReadById + "/Progress";
+            public const string CourseProgress = CourseRoutes.ReadById + "/Progress";
+            public const string CourseStudentsProgress = CourseProgress + "/Students";
+        }
+        public static class PaymentRoutes
+        {
+            public const string BaseUrl = "/Payment";
+            public const string Checkout = BaseUrl + "/Checkout";
+            public const string Callback = BaseUrl + "/Callback";
+            public const string FailedCallback = BaseUrl + "/Callback/Failed";
+            public const string MySubscriptions = BaseUrl + "/Subscriptions";
+        }
         public static class userRoutes
         {
             public const string BaseUrl = "/User";
@@ -90,6 +104,12 @@
             public const string Create = BaseUrl + "/Create";
             public const string UpdateQuestionId = QuestionRoutes.ReadById + ReadById;
             public const string ReadSingleQuestionOptionByQuestionId = QuestionRoutes.ReadById + "/{OptionId}";
+        }
+
+        public static class ExamSubmissionRoutes
+        {
+            public const string BaseUrl = ExamRoutes.BaseUrl;
+            public const string Submit = BaseUrl + "/Submit";
         }
 
         public static class ExamResultRoutes

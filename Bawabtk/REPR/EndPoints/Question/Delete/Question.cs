@@ -1,11 +1,14 @@
 ﻿using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.QuestionImplemention;
+using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bawabtk.REPR.EndPoints.Question.Delete
 {
+    [Authorize(Roles = "Teacher")]
     public class Question(BawabtkFactory<QuestionOperationContract,QuestionContract> bawabtkFactory): EndpointsAsync.WithRequest<QuestionRequest>.WithActionResult
     {
         private readonly BawabtkFactory<QuestionOperationContract, QuestionContract> _bawabtkFactory = bawabtkFactory;
@@ -14,6 +17,7 @@ namespace Bawabtk.REPR.EndPoints.Question.Delete
         {
             if (request == null || request.QuestionId == Guid.Empty)
                 throw new ResultException("cannot send null QuestionId", ((int)System.Net.HttpStatusCode.BadRequest));
+            if (!await HttpContext.Guard().TeacherOwnsQuestionAsync(request.QuestionId)) return Forbid();
             var service = _bawabtkFactory.Build(nameof(CleanArchitecture.Core.Entites.Question.Question));
              await service.Delete(request.QuestionId);
             return Ok();

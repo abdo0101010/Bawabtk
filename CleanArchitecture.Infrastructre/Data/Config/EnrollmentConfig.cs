@@ -9,7 +9,10 @@ namespace CleanArchitecture.Infrastructre.Data.Config
         {
             builder.HasKey(e => e.Id);
             builder.HasIndex(e => e._EnrollmentId).IsUnique();
-            builder.HasIndex(e => new { e.StudentId, e.CourseId }).IsUnique();
+            // One active subscription per student per course; an expired one can be renewed as a new row.
+            builder.HasIndex(e => new { e.StudentId, e.CourseId })
+                   .IsUnique()
+                   .HasFilter("[Status] = 1");
             builder.Property(e => e.AmountPaid).HasColumnType("decimal(18,2)");
             builder.HasOne(e => e.Student)
                    .WithMany(sp => sp.Enrollments)
