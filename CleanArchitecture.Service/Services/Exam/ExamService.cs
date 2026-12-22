@@ -41,8 +41,6 @@ namespace CleanArchitecture.Service.Services.Exam
         {
             var spec = new Core.Entites.Exams.Specification.ReadSpecification();
             var Exams = await _ExamRepository.ListAsync(spec);
-            if (Exams == null || Exams.Count == 0)
-                throw new ResultException("cannot found Exams ", ((int)HttpStatusCode.NotFound));
             return Exams.Select(e => new ExamContract(e._ExamId, e.Course._CourseId, e.Title, e.MaxScore, e.PassingScore, e.LowGradeAlertThreshold, e.ExamDate, e.IsOnline)).ToList() as List<TResponse>;
 
         }

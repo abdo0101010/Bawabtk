@@ -6,7 +6,8 @@ namespace CleanArchitecture.Core.Entites.CourseModules.Specification
     {
         public ReadByIdSpecification(Guid CourseModuleId)
         {
-            Query.Where(c => c._ModuleId == CourseModuleId);
+            Query.Where(c => c._ModuleId == CourseModuleId)
+                 .Include(c => c.Course);
         }
 
     }

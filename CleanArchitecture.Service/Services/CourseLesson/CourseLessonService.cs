@@ -54,8 +54,6 @@ namespace CleanArchitecture.Service.Services.CourseLesson
         {
             var Spec = new Core.Entites.CourseLessons.Specification.ReadSpecification();
             var CourseLesson = await _Courselessonrepo.ListAsync(Spec);
-            if (!CourseLesson.Any())
-                throw new ResultException("no course Lesson to view", ((int)HttpStatusCode.NoContent));
             var oResult = CourseLesson.Select(c => new CourseLessonContract()
             {
                 DurationInMinutes = c.DurationInMinutes,
