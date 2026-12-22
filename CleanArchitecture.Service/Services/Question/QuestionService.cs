@@ -39,8 +39,6 @@ namespace CleanArchitecture.Service.Services.Question
         {
             var spec = new Core.Entites.Question.Specification.ReadSpecification();
             var Questions = await _QuestionRepository.ListAsync(spec);
-            if (Questions == null || Questions.Count == 0)
-                throw new ResultException("cannot found Questions ", ((int)HttpStatusCode.NotFound));
             return Questions.Select(e => new QuestionContract(e._QuestionId, e.Exam._ExamId, e.Text, e.Points, e.SortOrder)).ToList() as List<TResponse>;
         }
         public async ValueTask<TResponse> ReadById(Guid id)
