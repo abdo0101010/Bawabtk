@@ -4,8 +4,12 @@ using CourseEntity = CleanArchitecture.Core.Entites.Courses.Course;
 using CourseLessonEntity = CleanArchitecture.Core.Entites.CourseLessons.CourseLesson;
 using CourseModuleEntity = CleanArchitecture.Core.Entites.CourseModules.CourseModule;
 using ExamEntity = CleanArchitecture.Core.Entites.Exams.Exam;
+using CenterEntity = CleanArchitecture.Core.Entites.Centers.Center;
 using EnrollmentEntity = CleanArchitecture.Core.Entites.Enrollment.Enrollment;
 using ExamResultEntity = CleanArchitecture.Core.Entites.ExamResults.ExamResult;
+using OfflineSessionEntity = CleanArchitecture.Core.Entites.OfflineSession.OfflineSession;
+using RoomEntity = CleanArchitecture.Core.Entites.Centers.Room;
+using TeacherAssistantEntity = CleanArchitecture.Core.Entites.TeacherAssistants.TeacherAssistant;
 using QuestionEntity = CleanArchitecture.Core.Entites.Question.Question;
 using QuestionOptionEntity = CleanArchitecture.Core.Entites.QuestionOption.QuestionOption;
 using StudentProfileEntity = CleanArchitecture.Core.Entites.Student.StudentProfile;
@@ -24,6 +28,10 @@ namespace CleanArchitecture.Service.Security
         IRepository<ExamResultEntity> resultRepo,
         IRepository<StudentProfileEntity> studentRepo,
         IRepository<EnrollmentEntity> enrollmentRepo,
+        IRepository<CenterEntity> centerRepo,
+        IRepository<RoomEntity> roomRepo,
+        IRepository<OfflineSessionEntity> sessionRepo,
+        IRepository<TeacherAssistantEntity> assistantLinkRepo,
         ICurrentUser currentUser) : IAccessGuard
     {
         private readonly IRepository<UserEntity> _userRepo = userRepo;
@@ -36,6 +44,10 @@ namespace CleanArchitecture.Service.Security
         private readonly IRepository<ExamResultEntity> _resultRepo = resultRepo;
         private readonly IRepository<StudentProfileEntity> _studentRepo = studentRepo;
         private readonly IRepository<EnrollmentEntity> _enrollmentRepo = enrollmentRepo;
+        private readonly IRepository<CenterEntity> _centerRepo = centerRepo;
+        private readonly IRepository<RoomEntity> _roomRepo = roomRepo;
+        private readonly IRepository<OfflineSessionEntity> _sessionRepo = sessionRepo;
+        private readonly IRepository<TeacherAssistantEntity> _assistantLinkRepo = assistantLinkRepo;
         private readonly ICurrentUser _currentUser = currentUser;
 
         private int? _callerUserId;
@@ -162,6 +174,63 @@ namespace CleanArchitecture.Service.Security
 
             return lesson?.Module?.Course != null
                    && await StudentEnrolledInCourseAsync(lesson.Module.Course._CourseId);
+        }
+
+        public async Task<bool> TeacherOwnsCenterAsync(Guid centerGuid)
+        {
+            if (!IsTeacher || centerGuid == Guid.Empty) return false;
+
+            var center = await _centerRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Centers.Specification.ReadCenterByIdSpecification(centerGuid));
+
+            return center != null && center.CreatedBy == _currentUser.Id;
+        }
+
+        public async Task<bool> TeacherOwnsRoomAsync(Guid roomGuid)
+        {
+            if (!IsTeacher || roomGuid == Guid.Empty) return false;
+
+            var room = await _roomRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Centers.Specification.ReadRoomByIdSpecification(roomGuid));
+
+            return room?.Center != null && room.Center.CreatedBy == _currentUser.Id;
+        }
+
+        public async Task<bool> TeacherOwnsSessionAsync(Guid sessionGuid)
+        {
+            if (!IsTeacher || sessionGuid == Guid.Empty) return false;
+
+            var session = await _sessionRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.OfflineSession.Specefication.ReadByIdSpecification(sessionGuid));
+
+            return session?.Course != null && session.Course.TeacherId == await CallerUserIdAsync();
+        }
+
+        public async Task<bool> TeacherOwnsAssistantLinkAsync(Guid teacherAssistantGuid)
+        {
+            if (!IsTeacher || teacherAssistantGuid == Guid.Empty) return false;
+
+            var link = await _assistantLinkRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.TeacherAssistants.Specification.ReadTeacherAssistantByIdSpecification(teacherAssistantGuid));
+
+            return link != null && link.TeacherId == await CallerUserIdAsync();
+        }
+
+        public async Task<bool> TeacherTeachesStudentAsync(Guid studentProfileGuid)
+        {
+            if (!IsTeacher || studentProfileGuid == Guid.Empty) return false;
+
+            var student = await _studentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Student.Specefication.ReadByIdSpecification(studentProfileGuid));
+
+            if (student == null) return false;
+
+            var teacherUserId = await CallerUserIdAsync();
+
+            var enrollments = await _enrollmentRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadActiveByStudentIdSpecification(student.Id));
+
+            return enrollments.Any(e => e.Course != null && e.Course.TeacherId == teacherUserId);
         }
 
         public Task<bool> ParentIsSelfAsync(Guid parentProfileGuid)

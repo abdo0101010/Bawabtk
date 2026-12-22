@@ -9,7 +9,7 @@ namespace CleanArchitecture.Core.Entites
         public enum EnrollmentStatus { Active = 1, Expired = 2, Suspended = 3, Pending = 4 }
         public enum SessionStatus { Scheduled = 1, ActiveScanning = 2, Closed = 3 }
         public enum AttendanceStatus { Present = 1, Late = 2, Absent = 3 }
-        public enum NotificationType { UnifiedBarcodeWelcome = 1, AbsenceAlert = 2, LowGradeAlert = 3, MonthlyReport = 4 }
+        public enum NotificationType { UnifiedBarcodeWelcome = 1, AbsenceAlert = 2, LowGradeAlert = 3, MonthlyReport = 4, ExamResult = 5 }
         public enum DeliveryStatus { Queued = 1, SentToN8n = 2, DeliveredToWhatsApp = 3, Failed = 4 }
         public enum SubscriptionStatus { Pending = 1, Active = 2, Expired = 3, Cancelled = 4 }
         public enum PaymentMethod { Card = 1, Wallet = 2, Fawry = 3, BankTransfer = 4, Cash = 5 }
