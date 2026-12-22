@@ -18,6 +18,8 @@ namespace CleanArchitecture.Core.Entites.Enrollment
         // Relations
         public StudentProfile Student { get; set; } = null!;
         public Course Course { get; set; } = null!;
+        public List<CleanArchitecture.Core.Entites.Subscriptions.SubscriptionPeriod> SubscriptionPeriods { get; set; } = new();
+        public List<CleanArchitecture.Core.Entites.Payments.Payment> Payments { get; set; } = new();
 
         public Enrollment() { } // ef core ctor
 

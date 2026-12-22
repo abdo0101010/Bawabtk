@@ -20,6 +20,7 @@ namespace CleanArchitecture.Core.Entites.Student
         public List<Core.Entites.Enrollment. Enrollment> Enrollments { get; set; } = new();
         public List<Core.Entites.AttendanceRecord. AttendanceRecord> AttendanceRecords { get; set; } = new();
         public List<ExamResult> ExamResults { get; set; } = new();
+        public List<CleanArchitecture.Core.Entites.Exams.ExamAttempt> ExamAttempts { get; set; } = new();
         public List<AutomatedNotificationLog> NotificationLogs { get; set; } = new();
 
         public StudentProfile() { } // ef core ctor

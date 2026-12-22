@@ -1,13 +1,16 @@
-﻿using CleanArchitecture.Service.Factories;
+﻿using Bawabtk.Security;
+using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.CourseImplemention;
 using CleanArchitecture.Shared.Contract.ParentImplemention;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Course.Create
 {
+    [Authorize(Roles = "Teacher")]
     public class Course(BawabtkFactory<CourseOperationContract, CourseContract> bawabtkFactory) :EndpointsAsync.WithRequest<CourseRequest>.WithActionResult<CourseResponse>
     {
         private readonly BawabtkFactory<CourseOperationContract, CourseContract> _bawabtkFactory = bawabtkFactory;
@@ -26,7 +29,8 @@ namespace Bawabtk.REPR.EndPoints.Course.Create
                 Price=request.Price,
                 ThumbnailUrl=request.ThumbnailUrl,
                 Title=request.Title,
-                UserId=request.UserId
+                // the owner is the caller, never an id taken from the request
+                UserId=HttpContext.Guard().CallerId
             };
             
             var Course = await service.Create(oData);

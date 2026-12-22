@@ -1,5 +1,6 @@
 ﻿using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.ExamResultImplemention;
+using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,7 @@ namespace Bawabtk.REPR.EndPoints.ExamResult.Read.ById
         {
             if (request.ExamResultId == Guid.Empty)
                 throw new ResultException("cannot must null id ", ((int)HttpStatusCode.BadRequest));
+            if (!await HttpContext.Guard().TeacherOwnsResultAsync(request.ExamResultId) && !await HttpContext.Guard().StudentOwnsResultAsync(request.ExamResultId)) return Forbid();
             var Service = _bawabtkFactory.Build(nameof(CleanArchitecture.Core.Entites.ExamResults.ExamResult));
             var oData = await Service.ReadById(request.ExamResultId);
             var oResult = new ExamResultResponse()

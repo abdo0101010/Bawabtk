@@ -11,5 +11,6 @@ namespace CleanArchitecture.Shared.Contract.ParentImplemention
         public string WhatsAppNumber { get; set; } = string.Empty;
         public string? JobTitle { get; set; }
         public string? Address { get; set; }
+        public string? ProfilePictureUrl { get; set; }
     }
 }

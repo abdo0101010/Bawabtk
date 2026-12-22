@@ -3,11 +3,13 @@ using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.Student;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Students.Update.ParentById
 {
+    [Authorize(Roles = "Teacher")]
     public class Student(BawabtkFactory<StudentOperationContract, StudentContract> bawabtkFactory) :EndpointsAsync.WithRequest<StudentRequest>.WithActionResult
     {
       private readonly  BawabtkFactory<StudentOperationContract, StudentContract> _bawabtkFactory = bawabtkFactory;

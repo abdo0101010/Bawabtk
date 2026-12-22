@@ -1,5 +1,6 @@
 ﻿using CleanArchitecture.Core.Entites.Student;
 using CleanArchitecture.Service.Factories;
+using Bawabtk.Security;
 using CleanArchitecture.Shared.Contract.Student;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
@@ -16,6 +17,7 @@ namespace Bawabtk.REPR.EndPoints.Students.Read.ByParentId
         {
             if (request.ParentId == Guid.Empty || request.StudentId == Guid.Empty)
                 throw new ResultException("must send id for parent and student", ((int)HttpStatusCode.BadRequest));
+            if (!HttpContext.Guard().IsTeacher && !await HttpContext.Guard().ParentOwnsChildAsync(request.StudentId)) return Forbid();
             var service = _bawabtkFactory.Build(nameof(StudentProfile));
             var oData = await service.ReadSingleByParentId(request.StudentId, request.ParentId);
             var oResult = new StudentResponse()

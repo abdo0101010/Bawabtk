@@ -14,6 +14,16 @@ namespace CleanArchitecture.Infrastructre.Data.Config
             builder.Property(s => s.Title).IsRequired().HasMaxLength(200);
             builder.Property(s => s.CenterName).IsRequired().HasMaxLength(150);
             builder.Property(s => s.RoomNumber).HasMaxLength(50);
+
+            builder.HasOne(s => s.Center)
+                   .WithMany()
+                   .HasForeignKey(s => s.CenterId)
+                   .OnDelete(DeleteBehavior.NoAction);
+
+            builder.HasOne(s => s.Room)
+                   .WithMany()
+                   .HasForeignKey(s => s.RoomId)
+                   .OnDelete(DeleteBehavior.NoAction);
         }
     
     }

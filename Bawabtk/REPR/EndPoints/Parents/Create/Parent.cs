@@ -3,11 +3,13 @@ using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.ParentImplemention;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Parents.Create
 {
+    [AllowAnonymous]
     public class Parent(BawabtkFactory<ParentOperationContract, ParentContract> bawabtkFactory) : EndpointsAsync.WithRequest<ParentRequest>.WithActionResult<ParentResponse>
     {
         private readonly BawabtkFactory<ParentOperationContract, ParentContract> _bawabtkFactory = bawabtkFactory;

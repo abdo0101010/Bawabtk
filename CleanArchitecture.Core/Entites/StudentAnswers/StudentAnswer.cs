@@ -1,7 +1,7 @@
 ﻿using CleanArchitecture.Core.Entites.ExamResults;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace CleanArchitecture.Core.Entites
+namespace CleanArchitecture.Core.Entites.StudentAnswers
 {
     public class StudentAnswer:BaseEntity   
     {
@@ -17,7 +17,7 @@ namespace CleanArchitecture.Core.Entites
 
         public ExamResult ExamResult { get; set; } = null!;
         public Question.Question Question { get; set; } = null!;
-        public Core.Entites.QuestionOption. QuestionOption? SelectedOption { get; set; }
+        public QuestionOption. QuestionOption? SelectedOption { get; set; }
 
         public StudentAnswer() { }
 

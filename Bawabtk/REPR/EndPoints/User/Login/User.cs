@@ -15,6 +15,7 @@ namespace Bawabtk.REPR.EndPoints.User.Login
             var oContract = new UserOperationContract()
             {
                 Email = request.Email,
+                PhoneNumber = request.PhoneNumber,
                 Password = request.Password
             };
             var oData = await service.Auth(oContract);

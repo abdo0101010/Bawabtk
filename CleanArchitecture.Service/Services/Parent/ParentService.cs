@@ -38,6 +38,7 @@ namespace CleanArchitecture.Service.Services.Parent
             {
                 Address = newparent.Address,
                 FullName = newuser.FullName,
+                ProfilePictureUrl = newuser.ProfilePictureUrl,
                 JobTitle = newparent.JobTitle,
                 WhatsAppNumber = newuser.PhoneNumber,
                 ParentProfileGuid=newparent._ParentProfileId
@@ -65,6 +66,7 @@ namespace CleanArchitecture.Service.Services.Parent
             {
                 Address = p.Address,
                 FullName = p.User.FullName,
+                ProfilePictureUrl = p.User.ProfilePictureUrl,
                 WhatsAppNumber = p.WhatsAppNumber,
                 JobTitle = p.JobTitle,
                 ParentProfileGuid = p._ParentProfileId
@@ -82,6 +84,7 @@ namespace CleanArchitecture.Service.Services.Parent
             {
                 Address = oData.Address,
                 FullName = oData.User.FullName,
+                ProfilePictureUrl = oData.User.ProfilePictureUrl,
                 WhatsAppNumber = oData.WhatsAppNumber,
                 JobTitle = oData.JobTitle,
                 ParentProfileGuid=oData._ParentProfileId
@@ -108,12 +111,14 @@ namespace CleanArchitecture.Service.Services.Parent
             oData.Address = oContract.Address;
             oData.JobTitle = oContract.JobTitle;
             oData.User.FullName = oContract.FullName;
+            oData.User.ProfilePictureUrl = oContract.ProfilePictureUrl ?? oData.User.ProfilePictureUrl;
             oData.WhatsAppNumber = oContract.WhatsAppNumber;
             await _parentrepo.UpdateAsync(oData);
             var oResult = new ParentContract()
             {
                 Address=oData.Address,
                 FullName = oData.User.FullName,
+                ProfilePictureUrl = oData.User.ProfilePictureUrl,
                 JobTitle=oData.JobTitle,
                 WhatsAppNumber=oData.WhatsAppNumber,
                 ParentProfileGuid=oData._ParentProfileId

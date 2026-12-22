@@ -1,13 +1,31 @@
-using CleanArchitecture.Infrastructre;
+﻿using CleanArchitecture.Infrastructre;
 using CleanArchitecture.Service;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text;
 
+// The web root has to exist before the app starts: static files are served from a file
+// provider captured at startup, so a file uploaded into a folder created later would 404.
+var webRootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+Directory.CreateDirectory(webRootPath);
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+// Every endpoint needs a valid token unless it is marked [AllowAnonymous]. This is applied
+// as a global filter instead of a fallback policy so the login endpoint can be exempted by
+// route (see AnonymousLoginConvention) without editing the login files.
+var authenticatedUserPolicy = new AuthorizationPolicyBuilder()
+    .RequireAuthenticatedUser()
+    .Build();
+
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add(new AuthorizeFilter(authenticatedUserPolicy));
+    options.Conventions.Add(new Bawabtk.Security.AnonymousLoginConvention());
+});
 
 var AddBawabtkDbContextString = builder.Configuration.GetSection("ConnectionStrings:DefaultConnection");
 builder.Services.AddBawabtkDbContext(AddBawabtkDbContextString.Value!);
@@ -30,6 +48,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorization();
+
+// Payments: gateway settings come from appsettings.json -> PaymentSettings, and the
+// gateway itself sits behind IPaymentProvider so it can be replaced without touching the flow.
+var paymentSettings = new CleanArchitecture.Service.Payments.PaymentSettings();
+builder.Configuration.GetSection("PaymentSettings").Bind(paymentSettings);
+builder.Services.AddSingleton(paymentSettings);
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPaymentProvider, CleanArchitecture.Service.Payments.FawaterakPaymentProvider>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPaymentService, CleanArchitecture.Service.Services.Payment.PaymentService>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IProgressService, CleanArchitecture.Service.Services.Progress.ProgressService>();
 
 builder.Services.AddSwaggerGen(c =>
 {
@@ -62,6 +89,10 @@ builder.Services.AddCors(options =>
 builder.Services.AddInfrastructureResgistertion();
 builder.Services.AddServicesRegistrations();
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.ICurrentUser, Bawabtk.Security.HttpCurrentUser>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IAccessGuard, CleanArchitecture.Service.Security.AccessGuard>();
+
 var app = builder.Build();
 app.Use(async (context, next) =>
 {
@@ -80,14 +111,22 @@ app.Use(async (context, next) =>
         // 3. جعل حالة الطلب 400 لكي يدخل الـ React في بلوك الـ else
         context.Response.StatusCode = 400;
 
-        // 4. إرسال الرسالة القادمة من (ResultException)
-        await context.Response.WriteAsJsonAsync(new { message = ex.Message });
+        // 4. إرسال الرسالة القادمة من (ResultException). ResultException keeps its own text in
+        // ResultExceptionMessage; ex.Message is only the generic "Exception of type ... was thrown".
+        var message = ex is huzcodes.Extensions.Exceptions.ResultException result
+            ? result.ResultExceptionMessage
+            : ex.Message;
+
+        await context.Response.WriteAsJsonAsync(new { message });
     }
 });
 app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseHttpsRedirection();
+
+// Serves the files uploaded under wwwroot/uploads (lesson videos and PDFs).
+app.UseStaticFiles();
 app.UseCors("AllowAll");
 app.UseAuthentication();
 app.UseAuthorization();

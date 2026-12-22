@@ -11,6 +11,7 @@ using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Core.Entites.Question;
 using CleanArchitecture.Core.Entites.QuestionOption;
 using CleanArchitecture.Core.Entites.Student;
+using CleanArchitecture.Core.Entites.StudentAnswers;
 using CleanArchitecture.Core.Entites.Users;
 using Microsoft.EntityFrameworkCore;
 using System.Reflection;
@@ -36,6 +37,17 @@ namespace CleanArchitecture.Infrastructre.Data
         public DbSet<Exam> Exams { get; set; }
         public DbSet<ExamResult> ExamResults { get; set; }
         public DbSet<AutomatedNotificationLog> AutomatedNotificationLogs { get; set; }
+
+        public DbSet<CleanArchitecture.Core.Entites.Subscriptions.SubscriptionPeriod> SubscriptionPeriods { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.Payments.Payment> Payments { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.Progress.LessonProgress> LessonProgresses { get; set; }
+        public DbSet<LessonAttachment> LessonAttachments { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.Exams.ExamAttempt> ExamAttempts { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.Users.PasswordResetToken> PasswordResetTokens { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.Users.RefreshToken> RefreshTokens { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.Centers.Center> Centers { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.Centers.Room> Rooms { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.TeacherAssistants.TeacherAssistant> TeacherAssistants { get; set; }
         public BawabtkDbContext(DbContextOptions<BawabtkDbContext> options) : base(options)
         {
         }
@@ -48,6 +60,12 @@ namespace CleanArchitecture.Infrastructre.Data
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+            modelBuilder.Entity<StudentAnswer>()
+                .HasOne(answer => answer.Question)
+                .WithMany()
+                .HasForeignKey(answer => answer.QuestionId)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

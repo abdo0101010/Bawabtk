@@ -9,7 +9,9 @@ namespace CleanArchitecture.Core.Entites.Users.Specefication
     {
         public ReadByPhoneSpecification(string PhoneNumber)
         {
-            Query.Where(s => s.PhoneNumber == PhoneNumber);
+            Query.Where(s => s.PhoneNumber == PhoneNumber)
+                 .Include(s => s.StudentProfile)
+                 .Include(s => s.ParentProfile);
             
         }
     }

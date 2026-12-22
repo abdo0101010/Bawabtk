@@ -86,6 +86,7 @@ namespace CleanArchitecture.Service.Services.Student
                 StudentUserGuid = UStd._UserId,
                 StudentProfileGuid = createdStudent._StudentProfileId,
                 StudentName = UStd.FullName,
+                ProfilePictureUrl = UStd.ProfilePictureUrl,
                 ParentProfileGuid = parentProfileGuid,
                  UnifiedBarcode = createdStudent.UnifiedBarcode,
                 GradeLevel = createdStudent.GradeLevel
@@ -117,6 +118,7 @@ namespace CleanArchitecture.Service.Services.Student
                 StudentProfileGuid = s._StudentProfileId,
                 ParentProfileGuid = s.Parent != null ? s.Parent._ParentProfileId : Guid.Empty,
                 StudentName = s.User != null ? s.User.FullName : string.Empty,
+                ProfilePictureUrl = s.User != null ? s.User.ProfilePictureUrl : null,
                 UnifiedBarcode = s.UnifiedBarcode,
                 GradeLevel = s.GradeLevel
             }).ToList();
@@ -134,6 +136,7 @@ namespace CleanArchitecture.Service.Services.Student
                 GradeLevel = oData.GradeLevel,
                 ParentProfileGuid = oData.Parent._ParentProfileId,
                 StudentName = oData.User.FullName,
+                ProfilePictureUrl = oData.User.ProfilePictureUrl,
                 StudentProfileGuid = oData._StudentProfileId,
                 StudentUserGuid = oData.User._UserId,
                 UnifiedBarcode = oData.UnifiedBarcode
@@ -160,6 +163,7 @@ namespace CleanArchitecture.Service.Services.Student
                 GradeLevel=oData.GradeLevel,
                 ParentProfileGuid=oData.Parent._ParentProfileId,
                 StudentName=oData.User.FullName,
+                ProfilePictureUrl=oData.User.ProfilePictureUrl,
                 UnifiedBarcode=oData.UnifiedBarcode,
                 StudentProfileGuid=oData._StudentProfileId,
                 StudentUserGuid=oData.User._UserId
@@ -188,6 +192,7 @@ namespace CleanArchitecture.Service.Services.Student
             {
                 GradeLevel = oData.GradeLevel,
                 StudentName = oData.User.FullName,
+                ProfilePictureUrl = oData.User.ProfilePictureUrl,
                 ParentProfileGuid = oData.Parent._ParentProfileId,
                 StudentProfileGuid = oData._StudentProfileId,
                 StudentUserGuid = oData.User._UserId,

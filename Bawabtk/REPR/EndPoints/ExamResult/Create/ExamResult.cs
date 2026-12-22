@@ -1,12 +1,15 @@
 ﻿using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.ExamResultImplemention;
+using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.ExamResult.Create
 {
+    [Authorize(Roles = "Teacher")]
     public class ExamResult(BawabtkFactory<ExamResultOperationContract,ExamResultContract> bawabtkFactory):EndpointsAsync.WithRequest<ExamResultRquest>.WithActionResult<ExamResultResponse>
     {
         private readonly BawabtkFactory<ExamResultOperationContract, ExamResultContract> _bawabtkFactory = bawabtkFactory;
@@ -15,6 +18,7 @@ namespace Bawabtk.REPR.EndPoints.ExamResult.Create
         {
             if (request == null)
                 throw new ResultException("cannot Send null Request", ((int)HttpStatusCode.BadRequest));
+            if (!await HttpContext.Guard().TeacherOwnsExamAsync(request.ExamId)) return Forbid();
             var Service = _bawabtkFactory.Build(nameof(CleanArchitecture.Core.Entites.ExamResults.ExamResult));
             var oData = new ExamResultOperationContract()
             {

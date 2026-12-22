@@ -1,12 +1,15 @@
 ﻿using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.QuestionOptionImplemention;
+using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
 using huzcodes.Extensions.Exceptions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.QuestionOption.Update
 {
+    [Authorize(Roles = "Teacher")]
     public class QuestionOption(BawabtkFactory<QuestionOptionOperationContract, QuestionOptionContract> bawabtkFactory)
         : EndpointsAsync.WithRequest<QuestionOptionRequest>.WithActionResult<QuestionOptionResponse>
     {
@@ -16,6 +19,7 @@ namespace Bawabtk.REPR.EndPoints.QuestionOption.Update
         {
             if (request == null)
                 throw new ResultException("cannont send null Request", ((int)HttpStatusCode.BadRequest));
+            if (!await HttpContext.Guard().TeacherOwnsOptionAsync(request.OptionId)) return Forbid();
             var Service = _bawabtkFactory.Build(nameof(CleanArchitecture.Core.Entites.QuestionOption.QuestionOption));
             var oContract = new QuestionOptionOperationContract()
             {
