@@ -65,9 +65,14 @@ namespace Bawabtk.Controllers
             CancellationToken cancellationToken = default)
         {
             // A user may change his own photo; a teacher may change anybody's.
+            // A student's token carries his student-profile id, so the id in the route may be
+            // either a user id or that profile id: resolve it before checking and saving.
             var guard = HttpContext.Guard();
-            if (!guard.IsTeacher && !guard.IsSelfUser(userId))
+            var ownerId = await guard.ResolveUserIdAsync(userId);
+            if (!guard.IsTeacher && !guard.IsSelfUser(userId) && !guard.IsSelfUser(ownerId))
                 return Forbid();
+            if (ownerId == Guid.Empty)
+                return BadRequest(new { message = "the user is not found" });
 
             var error = CheckFile(file, out _);
             if (error != null)
@@ -79,7 +84,7 @@ namespace Bawabtk.Controllers
                 file!.OpenReadStream(),
                 file.FileName,
                 webRootPath,
-                userId,
+                ownerId,
                 cancellationToken);
 
             try
@@ -88,7 +93,7 @@ namespace Bawabtk.Controllers
 
                 var saved = await service.SetPhotoAsync(new UserPhotoOperationContract
                 {
-                    UserId = userId,
+                    UserId = ownerId,
                     ProfilePictureUrl = relativePath
                 });
 
@@ -104,7 +109,7 @@ namespace Bawabtk.Controllers
             catch
             {
                 ProfilePhotoStorage.Delete(relativePath, webRootPath);
-                _logger.LogWarning("profile photo for user {UserId} was rolled back", userId);
+                _logger.LogWarning("profile photo for user {UserId} was rolled back", ownerId);
                 throw;
             }
         }
@@ -114,11 +119,14 @@ namespace Bawabtk.Controllers
         public async Task<IActionResult> Read(Guid userId)
         {
             var guard = HttpContext.Guard();
-            if (!guard.IsTeacher && !guard.IsSelfUser(userId))
+            var ownerId = await guard.ResolveUserIdAsync(userId);
+            if (!guard.IsTeacher && !guard.IsSelfUser(userId) && !guard.IsSelfUser(ownerId))
                 return Forbid();
+            if (ownerId == Guid.Empty)
+                return BadRequest(new { message = "the user is not found" });
 
             var service = _profileFactory.Build();
-            var user = await service.ReadByIdAsync(userId);
+            var user = await service.ReadByIdAsync(ownerId);
             return Ok(user);
         }
 

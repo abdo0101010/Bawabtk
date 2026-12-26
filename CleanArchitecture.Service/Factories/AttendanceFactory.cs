@@ -12,13 +12,15 @@ namespace CleanArchitecture.Service.Factories
         IRepository<StudentProfile> studentRepo,
         IRepository<AttendanceRecord> attendanceRepo,
         IRepository<Enrollment> enrollmentRepo,
-        IRepository<User> userRepo)
+        IRepository<User> userRepo,
+        IRepository<CleanArchitecture.Core.Entites.TeacherAssistants.TeacherAssistant> assistantRepo)
     {
         private readonly IRepository<OfflineSession> _sessionRepo = sessionRepo;
         private readonly IRepository<StudentProfile> _studentRepo = studentRepo;
         private readonly IRepository<AttendanceRecord> _attendanceRepo = attendanceRepo;
         private readonly IRepository<Enrollment> _enrollmentRepo = enrollmentRepo;
         private readonly IRepository<User> _userRepo = userRepo; 
+        private readonly IRepository<CleanArchitecture.Core.Entites.TeacherAssistants.TeacherAssistant> _assistantRepo = assistantRepo;
         public IAttendanceService<TRequest, TResponse> Build()
         {
             return new AttendanceService<TRequest, TResponse>(
@@ -26,7 +28,8 @@ namespace CleanArchitecture.Service.Factories
                 _studentRepo,
                 _attendanceRepo,
                 _enrollmentRepo,
-                _userRepo);
+                _userRepo,
+                _assistantRepo);
         }
     }
 }

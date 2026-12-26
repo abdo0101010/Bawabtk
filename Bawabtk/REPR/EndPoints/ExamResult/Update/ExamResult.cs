@@ -2,6 +2,7 @@
 using CleanArchitecture.Shared.Contract.ExamResultImplemention;
 using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
+using huzcodes.Endpoints.Attributes;
 using huzcodes.Extensions.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,11 @@ namespace Bawabtk.REPR.EndPoints.ExamResult.Update
         [HttpPut(Route.ExamResultRoutes.Update)]
         public override async Task<ActionResult<ExamResultResponse>> HandleAsync(ExamResultRequest request, CancellationToken cancellationToken = default)
         {
+
+            // The id comes from the URL; the rest of the fields come from the JSON body.
+            if (request.ExamResultId == Guid.Empty &&
+                Guid.TryParse(HttpContext.Request.RouteValues["ExamResultId"]?.ToString(), out var routeId))
+                request.ExamResultId = routeId;
             if (request.ExamResultId == Guid.Empty||request==null)
                 throw new ResultException("cannot must null id ", ((int)HttpStatusCode.BadRequest));
             if (!await HttpContext.Guard().TeacherOwnsResultAsync(request.ExamResultId)) return Forbid();

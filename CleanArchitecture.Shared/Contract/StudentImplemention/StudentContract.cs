@@ -14,6 +14,9 @@ namespace CleanArchitecture.Shared.Contract.Student
         public string GradeLevel { get; set; } = string.Empty;
         public string? ProfilePictureUrl { get; set; }
         public string Message { get; set; } = string.Empty;
+        // Shown on the student's own profile page.
+        public DateTimeOffset JoinedOn { get; set; }
+        public string? ParentWhatsAppNumber { get; set; }
     }
 }
     

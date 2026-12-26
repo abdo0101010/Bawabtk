@@ -20,13 +20,15 @@ namespace CleanArchitecture.Service.Services.Attendance
         IRepository<StudentProfile> studentRepo,
         IRepository<AttendanceRecord> attendanceRepo,
         IRepository<Enrollment> enrollmentRepo,
-        IRepository<Core.Entites.Users.User> userRepo) : IAttendanceService<TRequest, TResponse>
+        IRepository<Core.Entites.Users.User> userRepo,
+        IRepository<Core.Entites.TeacherAssistants.TeacherAssistant> assistantRepo) : IAttendanceService<TRequest, TResponse>
     {
         private readonly IRepository<OfflineSession> _sessionRepo = sessionRepo;
         private readonly IRepository<StudentProfile> _studentRepo = studentRepo;
         private readonly IRepository<AttendanceRecord> _attendanceRepo = attendanceRepo;
         private readonly IRepository<Enrollment> _enrollmentRepo = enrollmentRepo;
         private readonly IRepository<Core.Entites.Users.User> _userRepo = userRepo;
+        private readonly IRepository<Core.Entites.TeacherAssistants.TeacherAssistant> _assistantRepo = assistantRepo;
         public async ValueTask<TResponse> CloseSessionAndMarkAbsentAsync(Guid sessionId, Guid closedByUserId)
         {
             var sessionSpec = new Core.Entites.OfflineSession.Specefication.ReadByIdSpecification(sessionId);
@@ -70,6 +72,69 @@ namespace CleanArchitecture.Service.Services.Attendance
                 ScannedAt = DateTimeOffset.Now,
                 Message = $"تم إغلاق الجلسة بنجاح، وتم تسجيل غياب لـ {absentEnrollments.Count} طالب."
             } as dynamic;
+        }
+
+        public async ValueTask<List<CleanArchitecture.Core.Entites.OfflineSession.AttendanceSessionSummary>> ReadSessionsAsync(Guid callerUserGuid, string? status, int take)
+        {
+            var caller = await _userRepo.FirstOrDefaultAsync(new ReadByIdSpecefication(callerUserGuid));
+            if (caller == null)
+                throw new ResultException("the caller is not known", (int)HttpStatusCode.Unauthorized);
+
+            // A teacher sees his own courses' sessions, an assistant the sessions of the teachers he works with.
+            var teacherIds = new List<int>();
+            if (caller.Role == UserRole.Teacher)
+                teacherIds.Add(caller.Id);
+            else if (caller.Role == UserRole.Assistant)
+            {
+                var links = await _assistantRepo.ListAsync(
+                    new Core.Entites.TeacherAssistants.Specification.ReadActiveByAssistantIdSpecification(caller.Id));
+                teacherIds.AddRange(links.Select(l => l.TeacherId));
+            }
+
+            if (teacherIds.Count == 0)
+                return new List<CleanArchitecture.Core.Entites.OfflineSession.AttendanceSessionSummary>();
+
+            var all = await _sessionRepo.ListAsync(new ReadAllWithCourseSpecification());
+            IEnumerable<OfflineSession> scoped = all.Where(s => s.Course != null && teacherIds.Contains(s.Course.TeacherId));
+
+            var wanted = (status ?? "all").Trim().ToLowerInvariant();
+            if (wanted == "open")
+                scoped = scoped.Where(s => s.Status != SessionStatus.Closed);
+            else if (wanted == "closed")
+                scoped = scoped.Where(s => s.Status == SessionStatus.Closed);
+
+            var pageSize = take <= 0 ? 50 : Math.Min(take, 200);
+            var sessions = scoped.OrderByDescending(s => s.StartTime).Take(pageSize).ToList();
+            if (sessions.Count == 0)
+                return new List<CleanArchitecture.Core.Entites.OfflineSession.AttendanceSessionSummary>();
+
+            var sessionDbIds = sessions.Select(s => s.Id).ToList();
+            var records = await _attendanceRepo.ListAsync(new ReadBySessionIdsSpecification(sessionDbIds));
+            var bySession = records.GroupBy(r => r.SessionId).ToDictionary(g => g.Key, g => g.ToList());
+
+            var result = new List<CleanArchitecture.Core.Entites.OfflineSession.AttendanceSessionSummary>();
+            foreach (var session in sessions)
+            {
+                bySession.TryGetValue(session.Id, out var rows);
+                rows ??= new List<AttendanceRecord>();
+                result.Add(new CleanArchitecture.Core.Entites.OfflineSession.AttendanceSessionSummary
+                {
+                    SessionId = session._SessionId,
+                    Title = session.Title,
+                    CourseTitle = session.Course?.Title ?? string.Empty,
+                    CenterName = session.CenterName,
+                    RoomNumber = session.RoomNumber,
+                    StartTime = session.StartTime,
+                    EndTime = session.EndTime,
+                    Status = session.Status.ToString(),
+                    PresentCount = rows.Count(r => r.Status == AttendanceStatus.Present),
+                    LateCount = rows.Count(r => r.Status == AttendanceStatus.Late),
+                    AbsentCount = rows.Count(r => r.Status == AttendanceStatus.Absent),
+                    IsOpen = session.Status != SessionStatus.Closed
+                });
+            }
+
+            return result;
         }
         public async ValueTask<TResponse> ScanBarcodeAsync(TRequest request)
         {

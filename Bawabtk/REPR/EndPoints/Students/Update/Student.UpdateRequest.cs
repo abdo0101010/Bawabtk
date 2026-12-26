@@ -4,7 +4,6 @@ namespace Bawabtk.REPR.EndPoints.Students.Update
 {
     public class StudentRequest
     {
-        [FromRoute]
         public Guid StudentId { get; set; }
         public string StudentFullName { get; set; } = string.Empty;
         public string StudentPhoneNumber { get; set; } = string.Empty;

@@ -139,7 +139,9 @@ namespace CleanArchitecture.Service.Services.Student
                 ProfilePictureUrl = oData.User.ProfilePictureUrl,
                 StudentProfileGuid = oData._StudentProfileId,
                 StudentUserGuid = oData.User._UserId,
-                UnifiedBarcode = oData.UnifiedBarcode
+                UnifiedBarcode = oData.UnifiedBarcode,
+                JoinedOn = oData.CreatedOn,
+                ParentWhatsAppNumber = oData.Parent != null ? oData.Parent.WhatsAppNumber : null
             };
             return oResult as dynamic;
         }
@@ -166,7 +168,9 @@ namespace CleanArchitecture.Service.Services.Student
                 ProfilePictureUrl=oData.User.ProfilePictureUrl,
                 UnifiedBarcode=oData.UnifiedBarcode,
                 StudentProfileGuid=oData._StudentProfileId,
-                StudentUserGuid=oData.User._UserId
+                StudentUserGuid=oData.User._UserId,
+                JoinedOn = oData.CreatedOn,
+                ParentWhatsAppNumber = oData.Parent != null ? oData.Parent.WhatsAppNumber : null
             };
             return oResult as dynamic;
         }

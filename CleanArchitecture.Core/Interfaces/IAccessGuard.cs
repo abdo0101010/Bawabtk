@@ -46,6 +46,9 @@ namespace CleanArchitecture.Core.Interfaces
 
         bool IsSelfUser(Guid userId);
 
+        /// <summary>Maps a user id or a student-profile id to the user id that owns it.</summary>
+        Task<Guid> ResolveUserIdAsync(Guid id);
+
         /// <summary>The caller's numeric User.Id, or 0 when the caller has no user row.</summary>
         Task<int> CallerUserIdAsync();
     }

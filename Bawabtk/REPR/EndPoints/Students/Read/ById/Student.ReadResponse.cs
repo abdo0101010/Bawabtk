@@ -8,5 +8,9 @@
         public string StudentName { get; set; } = string.Empty;
         public string UnifiedBarcode { get; set; } = string.Empty;
         public string GradeLevel { get; set; } = string.Empty;
+        // The student's own profile page reads these three.
+        public DateTimeOffset JoinedOn { get; set; }
+        public string? ParentWhatsAppNumber { get; set; }
+        public string? ProfilePictureUrl { get; set; }
     }
 }
