@@ -248,7 +248,7 @@ namespace CleanArchitecture.Service.Security
             return student?.Parent != null && student.Parent._ParentProfileId == _currentUser.Id;
         }
 
-        private async Task<int> CallerUserIdAsync()
+        public async Task<int> CallerUserIdAsync()
         {
             if (_callerUserIdLoaded)
                 return _callerUserId ?? 0;

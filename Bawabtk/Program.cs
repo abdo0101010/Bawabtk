@@ -140,6 +140,10 @@ app.UseSwaggerUI();
 
 app.UseHttpsRedirection();
 
+// UseDefaultFiles maps "/" to wwwroot/index.html, so a redeploy from GitHub serves the SPA
+// at the root instead of a 404. It has to sit before UseStaticFiles.
+app.UseDefaultFiles();
+
 // Serves the files uploaded under wwwroot/uploads (lesson videos and PDFs).
 app.UseStaticFiles();
 app.UseCors("AllowAll");

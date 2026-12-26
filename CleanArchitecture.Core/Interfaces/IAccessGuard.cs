@@ -45,5 +45,8 @@ namespace CleanArchitecture.Core.Interfaces
         Task<bool> ParentOwnsChildAsync(Guid studentProfileGuid);
 
         bool IsSelfUser(Guid userId);
+
+        /// <summary>The caller's numeric User.Id, or 0 when the caller has no user row.</summary>
+        Task<int> CallerUserIdAsync();
     }
 }

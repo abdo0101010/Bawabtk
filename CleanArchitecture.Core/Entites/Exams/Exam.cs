@@ -31,7 +31,8 @@ namespace CleanArchitecture.Core.Entites.Exams
                     decimal lowGradeAlertThreshold,
                     DateTimeOffset examDate,
                     bool isOnline,
-                    Guid createdBy)
+                    Guid createdBy,
+                    int attemptsAllowed = 1)
         {
             _ExamId = Guid.NewGuid();
             Title = title;
@@ -40,6 +41,7 @@ namespace CleanArchitecture.Core.Entites.Exams
             LowGradeAlertThreshold = lowGradeAlertThreshold;
             ExamDate = examDate;
             IsOnline = isOnline;
+            AttemptsAllowed = attemptsAllowed < 1 ? 1 : attemptsAllowed;
             CreatedBy = createdBy;
             CreatedOn = DateTimeOffset.Now;
             ModifiedBy = Guid.Empty;
@@ -52,7 +54,8 @@ namespace CleanArchitecture.Core.Entites.Exams
                                decimal lowGradeAlertThreshold,
                                DateTimeOffset examDate,
                                bool isOnline,
-                               Guid modifiedBy)
+                               Guid modifiedBy,
+                               int attemptsAllowed = 1)
         {
             Title = title;
             MaxScore = maxScore;
@@ -60,6 +63,7 @@ namespace CleanArchitecture.Core.Entites.Exams
             LowGradeAlertThreshold = lowGradeAlertThreshold;
             ExamDate = examDate;
             IsOnline = isOnline;
+            AttemptsAllowed = attemptsAllowed < 1 ? 1 : attemptsAllowed;
             ModifiedBy = modifiedBy;
             ModifiedOn = DateTimeOffset.Now;
         }

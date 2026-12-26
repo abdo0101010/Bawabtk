@@ -25,7 +25,8 @@ namespace Bawabtk.REPR.EndPoints.Exam.Read
                     PassingScore = exam.PassingScore,
                     LowGradeAlertThreshold = exam.LowGradeAlertThreshold,
                     ExamDate = exam.ExamDate,
-                    IsOnline = exam.IsOnline
+                    IsOnline = exam.IsOnline,
+                    AttemptsAllowed = exam.AttemptsAllowed
                 };
                 listresponse.Add(response);
             }

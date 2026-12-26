@@ -69,26 +69,28 @@ namespace CleanArchitecture.Service.Services.ExamResult
 
         }
 
-        public ValueTask<List<TResponse>> Read()
+        public async ValueTask<List<TResponse>> Read()
         {
             var SpecExamResult = new  Core.Entites.ExamResults.Specification.ReadSpecification();
-            var ExamResults = _ExamResultRepository.ListAsync(SpecExamResult);
-            if(ExamResults.Result == null)
-                throw new ResultException("Cannot Found ExamResults", ((int)HttpStatusCode.NotFound));
-            var Response = ExamResults.Result.Select(er => new ExamResultContract
+            var ExamResults = await _ExamResultRepository.ListAsync(SpecExamResult);
+            var Response = ExamResults.Select(er => new ExamResultContract
             {
                 ExamResultId = er._ExamResultId,
                 ExamId = er.Exam._ExamId,
                 StudentId = er.Student._StudentProfileId,
                 Score = er.Score,
                 SubmittedAt = er.SubmittedAt,
-                GradedByUserId = er.GradedByUser._UserId,
+                GradedByUserId = er.GradedByUser?._UserId,
                 TeacherFeedback = er.TeacherFeedback,
                 IsLowGradeAlertSent = er.IsLowGradeAlertSent
-            }).ToList() as dynamic;
-            return Response;
+            }).ToList();
 
+            // The caller expects ValueTask<List<TResponse>>. Handing back a dynamic List made the
+            // runtime binder throw, which is the 400 GET /ExamResult used to return.
+            if (Response is List<TResponse> typed)
+                return typed;
 
+            throw new ResultException("the exam result service was built for a different response type", ((int)HttpStatusCode.InternalServerError));
         }
 
         public ValueTask<TResponse> ReadById(Guid id)

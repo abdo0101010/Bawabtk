@@ -48,7 +48,7 @@ namespace CleanArchitecture.Service.Factories
                 case (nameof(CourseLesson)):
                     return new CourseLessonService<TRequest, TResponse>(_CourseLessonrepo, _CourseModulerepo);
                 case (nameof(Exam)): 
-                    return new ExamService<TRequest, TResponse>(_ExamRepository, _Courserepo);
+                    return new ExamService<TRequest, TResponse>(_ExamRepository, _Courserepo, _ExamResultRepository);
                 case (nameof(Question)):
                     return new QuestionService<TRequest, TResponse>(_QuestionRepository, _ExamRepository);
                 case (nameof(QuestionOption)):

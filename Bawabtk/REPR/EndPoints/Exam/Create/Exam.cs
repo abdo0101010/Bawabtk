@@ -16,7 +16,7 @@ namespace Bawabtk.REPR.EndPoints.Exam.Create
         {
             if (!await HttpContext.Guard().TeacherOwnsCourseAsync(request.CourseId)) return Forbid();
             var service = _bawabtkFactory.Build(nameof(Exam));
-            var oData = new ExamOperationContract(request.CourseId, request.Title, request.MaxScore, request.PassingScore, request.LowGradeAlertThreshold, request.ExamDate, request.IsOnline);
+            var oData = new ExamOperationContract(request.CourseId, request.Title, request.MaxScore, request.PassingScore, request.LowGradeAlertThreshold, request.ExamDate, request.IsOnline, request.AttemptsAllowed);
         var oResult = await service.Create(oData);
             var response = new ExamResponse()
             {
@@ -27,7 +27,8 @@ namespace Bawabtk.REPR.EndPoints.Exam.Create
                 PassingScore = oResult.PassingScore,
                 LowGradeAlertThreshold = oResult.LowGradeAlertThreshold,
                 ExamDate = oResult.ExamDate,
-                IsOnline = oResult.IsOnline
+                IsOnline = oResult.IsOnline,
+                AttemptsAllowed = oResult.AttemptsAllowed
             };
             return Ok(response as dynamic);
         }

@@ -23,7 +23,8 @@ namespace Bawabtk.REPR.EndPoints.Exam.Read.ById
                 PassingScore = oResult.PassingScore,
                 LowGradeAlertThreshold = oResult.LowGradeAlertThreshold,
                 ExamDate = oResult.ExamDate,
-                IsOnline = oResult.IsOnline
+                IsOnline = oResult.IsOnline,
+                AttemptsAllowed = oResult.AttemptsAllowed
             };
             return Ok(response as dynamic);
         }
