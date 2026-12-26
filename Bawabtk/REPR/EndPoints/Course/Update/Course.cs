@@ -3,6 +3,7 @@ using CleanArchitecture.Service.Factories;
 using Bawabtk.Security;
 using CleanArchitecture.Shared.Contract.CourseImplemention;
 using huzcodes.Endpoints.Abstractions;
+using huzcodes.Endpoints.Attributes;
 using huzcodes.Extensions.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,11 @@ namespace Bawabtk.REPR.EndPoints.Course.Update
         [HttpPut(Route.CourseRoutes.Update)]
         public override async Task<ActionResult<List<CourseResponse>>> HandleAsync(CourseRequest request, CancellationToken cancellationToken = default)
         {
+
+            // The id comes from the URL; the rest of the fields come from the JSON body.
+            if (request.CourseId == Guid.Empty &&
+                Guid.TryParse(HttpContext.Request.RouteValues["CourseId"]?.ToString(), out var routeId))
+                request.CourseId = routeId;
             if (request.CourseId == Guid.Empty)
                 throw new ResultException("cannot send nullable id", ((int)HttpStatusCode.BadRequest));
             if (!await HttpContext.Guard().TeacherOwnsCourseAsync(request.CourseId)) return Forbid();

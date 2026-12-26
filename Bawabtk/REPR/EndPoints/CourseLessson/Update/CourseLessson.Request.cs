@@ -4,7 +4,6 @@ namespace Bawabtk.REPR.EndPoints.CourseLessson.Update
 {
     public class CourseLesssonRequest
     {
-        [FromRoute]
         public Guid CourseLessonId { get; set; }
         public Guid ModuleId { get; set; }
         public string Title { get; set; } = string.Empty;

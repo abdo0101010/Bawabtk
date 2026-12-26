@@ -45,6 +45,7 @@
         {
             public const string BaseUrl = "/Attendance";
             public const string ScanBarcode = BaseUrl + "/Scan";
+            public const string Sessions = BaseUrl + "/Sessions";
             public const string CloseSession = BaseUrl + "/Sessions/{SessionId}/Close";
         }
         public static class CourseRoutes

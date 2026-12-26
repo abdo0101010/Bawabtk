@@ -4,7 +4,6 @@ namespace Bawabtk.REPR.EndPoints.ExamResult.Update
 {
     public class ExamResultRequest
     {
-        [FromRoute]
         public Guid ExamResultId { get; set; }
         public Guid ExamId { get; set; }
         public Guid StudentId { get; set; }
