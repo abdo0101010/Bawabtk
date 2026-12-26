@@ -13,6 +13,7 @@ using TeacherAssistantEntity = CleanArchitecture.Core.Entites.TeacherAssistants.
 using QuestionEntity = CleanArchitecture.Core.Entites.Question.Question;
 using QuestionOptionEntity = CleanArchitecture.Core.Entites.QuestionOption.QuestionOption;
 using StudentProfileEntity = CleanArchitecture.Core.Entites.Student.StudentProfile;
+using ParentProfileEntity = CleanArchitecture.Core.Entites.ParentsProfile.ParentProfile;
 using UserEntity = CleanArchitecture.Core.Entites.Users.User;
 
 namespace CleanArchitecture.Service.Security
@@ -27,6 +28,7 @@ namespace CleanArchitecture.Service.Security
         IRepository<QuestionOptionEntity> optionRepo,
         IRepository<ExamResultEntity> resultRepo,
         IRepository<StudentProfileEntity> studentRepo,
+        IRepository<ParentProfileEntity> parentRepo,
         IRepository<EnrollmentEntity> enrollmentRepo,
         IRepository<CenterEntity> centerRepo,
         IRepository<RoomEntity> roomRepo,
@@ -43,6 +45,7 @@ namespace CleanArchitecture.Service.Security
         private readonly IRepository<QuestionOptionEntity> _optionRepo = optionRepo;
         private readonly IRepository<ExamResultEntity> _resultRepo = resultRepo;
         private readonly IRepository<StudentProfileEntity> _studentRepo = studentRepo;
+        private readonly IRepository<ParentProfileEntity> _parentRepo = parentRepo;
         private readonly IRepository<EnrollmentEntity> _enrollmentRepo = enrollmentRepo;
         private readonly IRepository<CenterEntity> _centerRepo = centerRepo;
         private readonly IRepository<RoomEntity> _roomRepo = roomRepo;
@@ -79,7 +82,13 @@ namespace CleanArchitecture.Service.Security
             var student = await _studentRepo.FirstOrDefaultAsync(
                 new CleanArchitecture.Core.Entites.Student.Specefication.ReadByIdSpecification(id));
 
-            return student?.User?._UserId ?? Guid.Empty;
+            if (student != null)
+                return student.User?._UserId ?? Guid.Empty;
+
+            var parent = await _parentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.ParentsProfile.Specefication.ReadByIdSpecefication(id));
+
+            return parent?.User?._UserId ?? Guid.Empty;
         }
 
         public async Task<bool> TeacherOwnsCourseAsync(Guid courseGuid)
