@@ -27,7 +27,10 @@ namespace Bawabtk.REPR.EndPoints.Students.Read.ById
                 StudentName = oData.StudentName,
                 StudentProfileGuid = oData.StudentProfileGuid,
                 StudentUserGuid = oData.StudentUserGuid,
-                UnifiedBarcode = oData.UnifiedBarcode
+                UnifiedBarcode = oData.UnifiedBarcode,
+                JoinedOn = oData.JoinedOn,
+                ParentWhatsAppNumber = oData.ParentWhatsAppNumber,
+                ProfilePictureUrl = oData.ProfilePictureUrl
             };
             return oResult as dynamic;
         }

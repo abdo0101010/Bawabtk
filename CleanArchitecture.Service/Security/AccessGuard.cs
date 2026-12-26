@@ -60,6 +60,28 @@ namespace CleanArchitecture.Service.Security
 
         public bool IsSelfUser(Guid userId) => userId != Guid.Empty && userId == _currentUser.Id;
 
+        /// <summary>
+        /// The photo endpoints are addressed by user id, but a student's token carries his
+        /// student-profile id, so the student screens send that id instead. Accept either:
+        /// a user id maps to itself, a student-profile id maps to the user behind it.
+        /// </summary>
+        public async Task<Guid> ResolveUserIdAsync(Guid id)
+        {
+            if (id == Guid.Empty)
+                return Guid.Empty;
+
+            var user = await _userRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByIdSpecefication(id));
+
+            if (user != null)
+                return user._UserId;
+
+            var student = await _studentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Student.Specefication.ReadByIdSpecification(id));
+
+            return student?.User?._UserId ?? Guid.Empty;
+        }
+
         public async Task<bool> TeacherOwnsCourseAsync(Guid courseGuid)
         {
             if (courseGuid == Guid.Empty) return false;
