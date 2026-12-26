@@ -174,7 +174,8 @@ namespace CleanArchitecture.Service.Services.Attendance
                 scannedByAssistantId: assistantUser?.Id,
                 status: attendanceStatus,
                 createdBy: oContract.AssistantUserId,
-                notes: oContract.Notes
+                // the page sends notes: null; the column is NOT NULL, so coalesce here
+                notes: oContract.Notes ?? string.Empty
             );
             await _attendanceRepo.AddAsync(newRecord);
             var oResult= new AttendanceContract

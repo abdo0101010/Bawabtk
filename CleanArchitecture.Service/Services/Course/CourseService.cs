@@ -111,19 +111,21 @@ namespace CleanArchitecture.Service.Services.Course
             var Course = await _Courserepo.FirstOrDefaultAsync(spec);
             if (Course == null)
                 throw new ResultException("cannot found course ", ((int)HttpStatusCode.NotFound));
-           Course.UpdateCourse(oContract.Title, oContract.Description, oContract.Price,oContract.IsPublished, Guid.Empty);
+           Course.UpdateCourse(oContract.Title, oContract.Description, oContract.Price,oContract.IsPublished, Guid.Empty,
+                oContract.CourseType, oContract.GradeLevel, oContract.ThumbnailUrl);
             await _Courserepo.UpdateAsync(Course);
+            // Answer from what was saved, not from the request, so the reply cannot claim a change that did not happen.
             var oResult = new CourseContract()
             {
                 _CourseId = Course._CourseId,
                 TeacherId = Course.TeacherId,
-                CourseType = oContract.CourseType,
-                Description = oContract.Description,
-                GradeLevel = oContract.GradeLevel,
-                IsPublished = oContract.IsPublished,
-                Price = oContract.Price,
-                ThumbnailUrl = oContract.ThumbnailUrl,
-                Title = oContract.Title,
+                CourseType = Course.CourseType,
+                Description = Course.Description,
+                GradeLevel = Course.GradeLevel,
+                IsPublished = Course.IsPublished,
+                Price = Course.Price,
+                ThumbnailUrl = Course.ThumbnailUrl,
+                Title = Course.Title,
             };
             return oResult as dynamic;
 

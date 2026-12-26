@@ -1,0 +1,59 @@
+--- a/CleanArchitecture.Core/Entites/Courses/Course.cs
++++ b/CleanArchitecture.Core/Entites/Courses/Course.cs
+@@ -49,7 +49,8 @@
+             ModifiedOn = DateTimeOffset.Now;
+         }
+ 
+-        public void UpdateCourse(string title, string? description, decimal price, bool isPublished, Guid modifiedBy)
++        public void UpdateCourse(string title, string? description, decimal price, bool isPublished, Guid modifiedBy,
++            CourseType? courseType = null, string? gradeLevel = null, string? thumbnailUrl = null)
+         {
+             ModifiedOn = DateTimeOffset.Now;
+             ModifiedBy = modifiedBy;
+@@ -57,6 +58,14 @@
+             Description = string.IsNullOrEmpty(description) ? this.Description : description;
+             Price = price == 0 ? this.Price : price;
+             IsPublished = isPublished;
++            // These three were never written back, so a course type, grade or cover change
++            // looked saved (the response echoed the request) and was gone on the next read.
++            if (courseType.HasValue && courseType.Value != 0)
++                CourseType = courseType.Value;
++            if (!string.IsNullOrWhiteSpace(gradeLevel))
++                GradeLevel = gradeLevel;
++            if (!string.IsNullOrWhiteSpace(thumbnailUrl))
++                ThumbnailUrl = thumbnailUrl;
+         }
+         public void SetTeacher(User teacher)
+         {
+--- a/CleanArchitecture.Service/Services/Course/CourseService.cs
++++ b/CleanArchitecture.Service/Services/Course/CourseService.cs
+@@ -111,19 +111,21 @@
+             var Course = await _Courserepo.FirstOrDefaultAsync(spec);
+             if (Course == null)
+                 throw new ResultException("cannot found course ", ((int)HttpStatusCode.NotFound));
+-           Course.UpdateCourse(oContract.Title, oContract.Description, oContract.Price,oContract.IsPublished, Guid.Empty);
++           Course.UpdateCourse(oContract.Title, oContract.Description, oContract.Price,oContract.IsPublished, Guid.Empty,
++                oContract.CourseType, oContract.GradeLevel, oContract.ThumbnailUrl);
+             await _Courserepo.UpdateAsync(Course);
++            // Answer from what was saved, not from the request, so the reply cannot claim a change that did not happen.
+             var oResult = new CourseContract()
+             {
+                 _CourseId = Course._CourseId,
+                 TeacherId = Course.TeacherId,
+-                CourseType = oContract.CourseType,
+-                Description = oContract.Description,
+-                GradeLevel = oContract.GradeLevel,
+-                IsPublished = oContract.IsPublished,
+-                Price = oContract.Price,
+-                ThumbnailUrl = oContract.ThumbnailUrl,
+-                Title = oContract.Title,
++                CourseType = Course.CourseType,
++                Description = Course.Description,
++                GradeLevel = Course.GradeLevel,
++                IsPublished = Course.IsPublished,
++                Price = Course.Price,
++                ThumbnailUrl = Course.ThumbnailUrl,
++                Title = Course.Title,
+             };
+             return oResult as dynamic;
+ 

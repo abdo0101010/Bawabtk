@@ -69,7 +69,10 @@ namespace Bawabtk.Controllers
             // either a user id or that profile id: resolve it before checking and saving.
             var guard = HttpContext.Guard();
             var ownerId = await guard.ResolveUserIdAsync(userId);
-            if (!guard.IsTeacher && !guard.IsSelfUser(userId) && !guard.IsSelfUser(ownerId))
+            // The caller's own id may be a profile id (students and parents) while the route
+            // carries his user id, so compare the resolved owner with the resolved caller too.
+            var callerUserId = await guard.ResolveUserIdAsync(guard.CallerId);
+            if (!guard.IsTeacher && !guard.IsSelfUser(userId) && !guard.IsSelfUser(ownerId) && ownerId != callerUserId)
                 return Forbid();
             if (ownerId == Guid.Empty)
                 return BadRequest(new { message = "the user is not found" });
@@ -120,7 +123,8 @@ namespace Bawabtk.Controllers
         {
             var guard = HttpContext.Guard();
             var ownerId = await guard.ResolveUserIdAsync(userId);
-            if (!guard.IsTeacher && !guard.IsSelfUser(userId) && !guard.IsSelfUser(ownerId))
+            var callerUserId = await guard.ResolveUserIdAsync(guard.CallerId);
+            if (!guard.IsTeacher && !guard.IsSelfUser(userId) && !guard.IsSelfUser(ownerId) && ownerId != callerUserId)
                 return Forbid();
             if (ownerId == Guid.Empty)
                 return BadRequest(new { message = "the user is not found" });

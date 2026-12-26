@@ -49,7 +49,8 @@ namespace CleanArchitecture.Core.Entites.Courses
             ModifiedOn = DateTimeOffset.Now;
         }
 
-        public void UpdateCourse(string title, string? description, decimal price, bool isPublished, Guid modifiedBy)
+        public void UpdateCourse(string title, string? description, decimal price, bool isPublished, Guid modifiedBy,
+            CourseType? courseType = null, string? gradeLevel = null, string? thumbnailUrl = null)
         {
             ModifiedOn = DateTimeOffset.Now;
             ModifiedBy = modifiedBy;
@@ -57,6 +58,14 @@ namespace CleanArchitecture.Core.Entites.Courses
             Description = string.IsNullOrEmpty(description) ? this.Description : description;
             Price = price == 0 ? this.Price : price;
             IsPublished = isPublished;
+            // These three were never written back, so a course type, grade or cover change
+            // looked saved (the response echoed the request) and was gone on the next read.
+            if (courseType.HasValue && courseType.Value != 0)
+                CourseType = courseType.Value;
+            if (!string.IsNullOrWhiteSpace(gradeLevel))
+                GradeLevel = gradeLevel;
+            if (!string.IsNullOrWhiteSpace(thumbnailUrl))
+                ThumbnailUrl = thumbnailUrl;
         }
         public void SetTeacher(User teacher)
         {
