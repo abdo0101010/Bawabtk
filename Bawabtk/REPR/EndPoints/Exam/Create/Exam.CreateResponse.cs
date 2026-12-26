@@ -10,5 +10,6 @@
         public decimal LowGradeAlertThreshold { get; set; }
         public DateTimeOffset ExamDate { get; set; }
         public bool IsOnline { get; set; }
+        public int AttemptsAllowed { get; set; } = 1;
     }
 }

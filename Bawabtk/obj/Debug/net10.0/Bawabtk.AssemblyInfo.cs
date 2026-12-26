@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Bawabtk")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+6a572c7d2de52472dac706b731e702bd8513c6b7")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4bed98ae98c13ae26b2bad27df927558a9662dc6")]
 [assembly: System.Reflection.AssemblyProductAttribute("Bawabtk")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Bawabtk")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

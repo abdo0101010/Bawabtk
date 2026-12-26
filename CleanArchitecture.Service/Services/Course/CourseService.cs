@@ -30,6 +30,7 @@ namespace CleanArchitecture.Service.Services.Course
             var oResult = new CourseContract()
             {
                 _CourseId = Course._CourseId,
+                TeacherId = Course.TeacherId,
                 CourseType = oContract.CourseType,
                 Description = oContract.Description,
                 GradeLevel = oContract.GradeLevel,
@@ -61,6 +62,7 @@ namespace CleanArchitecture.Service.Services.Course
             var oResult = Coursers.Select(c => new CourseContract()
             {
                 _CourseId = c._CourseId,
+                TeacherId = c.TeacherId,
                 CourseType = c.CourseType,
                 Description = c.Description,
                 GradeLevel = c.GradeLevel,
@@ -82,6 +84,7 @@ namespace CleanArchitecture.Service.Services.Course
             var oResult = new CourseContract()
             {
                 _CourseId = Course._CourseId,
+                TeacherId = Course.TeacherId,
                 CourseType = Course.CourseType,
                 Description = Course.Description,
                 GradeLevel = Course.GradeLevel,
@@ -113,6 +116,7 @@ namespace CleanArchitecture.Service.Services.Course
             var oResult = new CourseContract()
             {
                 _CourseId = Course._CourseId,
+                TeacherId = Course.TeacherId,
                 CourseType = oContract.CourseType,
                 Description = oContract.Description,
                 GradeLevel = oContract.GradeLevel,
