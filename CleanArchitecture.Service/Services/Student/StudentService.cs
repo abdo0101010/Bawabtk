@@ -7,6 +7,7 @@ using CleanArchitecture.Core.Entites.Users;
 using CleanArchitecture.Core.Entites.Users.Specefication;
 using CleanArchitecture.Core.Interfaces;
 using CleanArchitecture.Shared.Contract.Student;
+using CleanArchitecture.Service.Security;
 using huzcodes.Extensions.Exceptions;
 using huzcodes.Persistence.Interfaces.Repositories;
 using System.Diagnostics.Contracts;
@@ -37,6 +38,8 @@ namespace CleanArchitecture.Service.Services.Student
 
             var specparent = new ReadByPhoneNumberSpecification(oContract.ParentWhatsAppNumber);
             var parentnumberexist = await _parentrepo.FirstOrDefaultAsync(specparent);
+
+            PasswordPolicy.Ensure(oContract.Password);
 
             var NewUser = new Core.Entites.Users.User(
                 oContract.StudentFullName,
@@ -182,13 +185,49 @@ namespace CleanArchitecture.Service.Services.Student
             var oData = await _stdrepo.FirstOrDefaultAsync(spec);
             if (oData == null)
                 throw new ResultException("cannot found this user", ((int)HttpStatusCode.NotFound));
-            oData.GradeLevel = oContract.GradeLevel;
-            oData.User.FullName = oContract.StudentFullName;
-            oData.SchoolName = oContract.SchoolName;
-            oData.User.ProfilePictureUrl = oContract.ProfilePictureUrl;
-            oData.User.PasswordHash = BCrypt.Net.BCrypt.HashPassword(oContract.Password);
-            oData.Parent.WhatsAppNumber = oContract.ParentWhatsAppNumber;
-            oData.User.PhoneNumber = oContract.StudentPhoneNumber;
+            // Only write the fields that were actually sent. The profile form sends a partial
+            // body, and an empty phone number used to overwrite a required, unique column and
+            // fail the whole save with "an error occurred while saving the entity changes".
+            if (!string.IsNullOrWhiteSpace(oContract.GradeLevel))
+                oData.GradeLevel = oContract.GradeLevel;
+            if (!string.IsNullOrWhiteSpace(oContract.StudentFullName))
+                oData.User.FullName = oContract.StudentFullName;
+            if (oContract.SchoolName != null)
+                oData.SchoolName = oContract.SchoolName;
+            if (!string.IsNullOrWhiteSpace(oContract.ProfilePictureUrl))
+                oData.User.ProfilePictureUrl = oContract.ProfilePictureUrl;
+
+            // Only touch the password when one was actually sent: this used to re-hash an empty
+            // string on every profile save, which silently locked the student out.
+            if (!string.IsNullOrWhiteSpace(oContract.Password))
+            {
+                PasswordPolicy.Ensure(oContract.Password);
+                oData.User.PasswordHash = BCrypt.Net.BCrypt.HashPassword(oContract.Password);
+            }
+
+            if (!string.IsNullOrWhiteSpace(oContract.StudentEmail) &&
+                !string.Equals(oContract.StudentEmail.Trim(), oData.User.Email, StringComparison.OrdinalIgnoreCase))
+            {
+                var emailTaken = await _userrepo.FirstOrDefaultAsync(
+                    new Core.Entites.Users.Specefication.ReadByEmailSpecifition(oContract.StudentEmail.Trim()));
+                if (emailTaken != null && emailTaken.Id != oData.User.Id)
+                    throw new ResultException("البريد الإلكتروني ده مستخدم بالفعل", (int)HttpStatusCode.BadRequest);
+                oData.User.Email = oContract.StudentEmail.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(oContract.StudentPhoneNumber) &&
+                oContract.StudentPhoneNumber != oData.User.PhoneNumber)
+            {
+                var phoneTaken = await _userrepo.FirstOrDefaultAsync(
+                    new Core.Entites.Users.Specefication.ReadByPhoneSpecification(oContract.StudentPhoneNumber));
+                if (phoneTaken != null && phoneTaken.Id != oData.User.Id)
+                    throw new ResultException("رقم الموبايل ده مستخدم بالفعل", (int)HttpStatusCode.BadRequest);
+                oData.User.PhoneNumber = oContract.StudentPhoneNumber;
+            }
+
+            if (!string.IsNullOrWhiteSpace(oContract.ParentWhatsAppNumber) &&
+                oContract.ParentWhatsAppNumber != oData.Parent.WhatsAppNumber)
+                oData.Parent.WhatsAppNumber = oContract.ParentWhatsAppNumber;
             
              
              await _stdrepo.UpdateAsync(oData);

@@ -32,7 +32,14 @@ builder.Services.AddBawabtkDbContext(AddBawabtkDbContextString.Value!);
 
 builder.Services.AddEndpointsApiExplorer();
 
-string securityKey = "this is my custom Secret key for authentication";
+// The signing key belongs in configuration, not in the source: the repository is public, so
+// anyone who reads this line can mint a token for any role. Set Security:JwtKey (or the
+// BAWABTK_JWT_KEY environment variable) in production. The old constant stays as the fallback
+// so a deployment without the setting keeps working until the key is rotated.
+CleanArchitecture.Service.Security.JwtKeyProvider.Configure(
+    Environment.GetEnvironmentVariable("BAWABTK_JWT_KEY") ?? builder.Configuration["Security:JwtKey"],
+    builder.Configuration.GetValue<int?>("Security:AccessTokenMinutes"));
+string securityKey = CleanArchitecture.Service.Security.JwtKeyProvider.Value;
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -135,8 +142,13 @@ app.Use(async (context, next) =>
         await context.Response.WriteAsJsonAsync(new { message });
     }
 });
-app.UseSwagger();
-app.UseSwaggerUI();
+// Swagger lists every endpoint, including the student and parent deletes and the payment
+// callbacks, so it stays off in production unless Swagger:Enabled is set explicitly.
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 app.UseHttpsRedirection();
 

@@ -15,7 +15,13 @@ namespace CleanArchitecture.Service.Security
         /// <summary>How long a refresh token stays valid.</summary>
         public int RefreshTokenDays { get; set; } = 30;
 
-        /// <summary>How long an access token issued by the refresh endpoint stays valid.</summary>
+        /// <summary>
+        /// How long an access token stays valid, in minutes. Short by design: the refresh token
+        /// (RefreshTokenDays) is what keeps a session alive.
+        /// </summary>
+        public int AccessTokenMinutes { get; set; } = 60;
+
+        /// <summary>Older setting, no longer used. AccessTokenMinutes replaced it.</summary>
         public int AccessTokenDays { get; set; } = 7;
     }
 }
