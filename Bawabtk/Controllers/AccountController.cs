@@ -21,30 +21,34 @@ namespace Bawabtk.Controllers
             _accountSecurity = accountSecurity;
         }
 
-        /// <summary>Step one of a forgotten password: creates a reset token.</summary>
+        /// <summary>
+        /// Step one of a forgotten password: sends a 6-digit code to the account's email or WhatsApp.
+        /// The answer is the same whether or not the account exists.
+        /// </summary>
         [AllowAnonymous]
         [HttpPost("PasswordReset/Request")]
         public async Task<IActionResult> RequestPasswordReset([FromBody] PasswordResetRequest body, CancellationToken cancellationToken = default)
         {
             if (body == null || string.IsNullOrWhiteSpace(body.EmailOrPhone))
-                return BadRequest(new { message = "send the email or the phone number" });
+                return BadRequest(new { message = "اكتب البريد الإلكتروني أو رقم الموبايل" });
 
             var result = await _accountSecurity.RequestPasswordResetAsync(body.EmailOrPhone);
 
-            return Ok(result);
+            // Sent stays on the server: the client only ever sees the generic sentence.
+            return Ok(new { message = result.Message });
         }
 
-        /// <summary>Step two: sets the new password with the token.</summary>
+        /// <summary>Step two: sets the new password with the code that arrived.</summary>
         [AllowAnonymous]
         [HttpPost("PasswordReset/Confirm")]
         public async Task<IActionResult> ConfirmPasswordReset([FromBody] PasswordResetConfirmRequest body, CancellationToken cancellationToken = default)
         {
             if (body == null)
-                return BadRequest(new { message = "cannot send an empty request" });
+                return BadRequest(new { message = "مش قادرين نقرا الطلب، جرب تاني" });
 
-            await _accountSecurity.ConfirmPasswordResetAsync(body.ResetToken, body.NewPassword);
+            await _accountSecurity.ConfirmPasswordResetAsync(body.EmailOrPhone, body.Code, body.NewPassword);
 
-            return Ok(new { message = "the password has been changed" });
+            return Ok(new { message = "تم تغيير كلمة السر، تقدر تدخل بيها دلوقتي" });
         }
 
         /// <summary>Issues a refresh token for the signed-in caller, right after login.</summary>
@@ -97,7 +101,12 @@ namespace Bawabtk.Controllers
 
     public class PasswordResetConfirmRequest
     {
-        public string ResetToken { get; set; } = string.Empty;
+        /// <summary>Email or phone number of the account the code was sent to.</summary>
+        public string EmailOrPhone { get; set; } = string.Empty;
+
+        /// <summary>The 6-digit code from the email or the WhatsApp message.</summary>
+        public string Code { get; set; } = string.Empty;
+
         public string NewPassword { get; set; } = string.Empty;
     }
 

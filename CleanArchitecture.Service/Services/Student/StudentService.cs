@@ -1,4 +1,4 @@
-﻿using Azure.Core;
+using Azure.Core;
 using BCrypt.Net;
 using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Core.Entites.ParentsProfile.Specefication;
@@ -55,11 +55,16 @@ namespace CleanArchitecture.Service.Services.Student
 
             if (parentnumberexist == null)
             {
+                // The parent's own password, chosen at signup. It used to be the WhatsApp number,
+                // which anyone holding the phone number could type in.
+                var parentPassword = EnsureParentPassword(oContract);
+
                 var parentUser = new Core.Entites.Users.User(
                     fullName: oContract.ParentFullName,
                     phoneNumber: oContract.ParentWhatsAppNumber,
-                    passwordHash: BCrypt.Net.BCrypt.HashPassword(oContract.ParentWhatsAppNumber),
-                    role: UserRole.Parent
+                    passwordHash: BCrypt.Net.BCrypt.HashPassword(parentPassword),
+                    role: UserRole.Parent,
+                    email: string.IsNullOrWhiteSpace(oContract.ParentEmail) ? null : oContract.ParentEmail.Trim()
                 );
                 await _userrepo.AddAsync(parentUser);
 
@@ -100,6 +105,34 @@ namespace CleanArchitecture.Service.Services.Student
 
             throw new ResultException("Invalid response type", (int)HttpStatusCode.InternalServerError);
         }
+        /// <summary>
+        /// Rules for the password the parent sets when his account is created: it exists, it passes
+        /// the same policy as every other password, and it is neither his phone number nor the
+        /// student's password (two accounts with one password means one leak opens both).
+        /// </summary>
+        private static string EnsureParentPassword(StudentOperationContract oContract)
+        {
+            var parentPassword = (oContract.ParentPassword ?? string.Empty).Trim();
+
+            if (parentPassword.Length == 0)
+                throw new ResultException("لازم تكتب كلمة سر لولي الأمر", (int)HttpStatusCode.BadRequest);
+
+            PasswordPolicy.Ensure(parentPassword);
+
+            var digits = new string(parentPassword.Where(char.IsDigit).ToArray());
+            var phoneDigits = new string((oContract.ParentWhatsAppNumber ?? string.Empty).Where(char.IsDigit).ToArray()).TrimStart('0');
+            var parentDigits = digits.TrimStart('0');
+
+            if (digits.Length >= 7 && parentDigits.Length > 0 &&
+                (parentDigits == phoneDigits || parentDigits.EndsWith(phoneDigits, StringComparison.Ordinal)))
+                throw new ResultException("كلمة سر ولي الأمر لازم تكون غير رقم الموبايل", (int)HttpStatusCode.BadRequest);
+
+            if (!string.IsNullOrEmpty(oContract.Password) && parentPassword == oContract.Password.Trim())
+                throw new ResultException("كلمة سر ولي الأمر لازم تكون مختلفة عن كلمة سر الطالب", (int)HttpStatusCode.BadRequest);
+
+            return parentPassword;
+        }
+
         public async ValueTask Delete(Guid id)
         {
             var spec = new Core.Entites.Student.Specefication.ReadByIdSpecification(id);

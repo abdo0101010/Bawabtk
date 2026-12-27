@@ -10,7 +10,7 @@ namespace CleanArchitecture.Core.Interfaces
     {
         Task<PasswordResetRequestResult> RequestPasswordResetAsync(string emailOrPhone);
 
-        Task ConfirmPasswordResetAsync(string resetToken, string newPassword);
+        Task ConfirmPasswordResetAsync(string emailOrPhone, string code, string newPassword);
 
         Task<TokenPairResult> IssueRefreshTokenAsync(Guid callerUserGuid, string? createdByIp);
 

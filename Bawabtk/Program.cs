@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Infrastructre;
+using CleanArchitecture.Infrastructre;
 using CleanArchitecture.Service;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -70,7 +70,16 @@ var accountSecuritySettings = new CleanArchitecture.Service.Security.AccountSecu
 builder.Configuration.GetSection("Security").Bind(accountSecuritySettings);
 builder.Services.AddSingleton(accountSecuritySettings);
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IAccountSecurityService, CleanArchitecture.Service.Services.Account.AccountSecurityService>();
+
+// Where a password reset code goes: the project mailbox over SMTP when it is configured,
+// otherwise the n8n webhook (appsettings.json -> "N8nWebhook"), which talks to WhatsApp
+// through Evolution API. Both are configuration; neither is committed with a secret.
+builder.Services.Configure<CleanArchitecture.Service.Notifications.N8nWebhookOptions>(builder.Configuration.GetSection("N8nWebhook"));
+builder.Services.AddHttpClient<CleanArchitecture.Core.Interfaces.IN8nWebhookService, CleanArchitecture.Service.Notifications.N8nWebhookService>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IResetCodeSender, CleanArchitecture.Service.Notifications.ResetCodeSender>();
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.ICenterService, CleanArchitecture.Service.Services.Center.CenterService>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IParentPortalService, CleanArchitecture.Service.Services.Parent.ParentPortalService>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPublicCatalogService, CleanArchitecture.Service.Services.Course.PublicCatalogService>();
 
 // Notifications (appsettings.json -> "Notifications"): the API writes the log rows and n8n
 // does the actual WhatsApp delivery.
@@ -158,6 +167,9 @@ app.UseDefaultFiles();
 
 // Serves the files uploaded under wwwroot/uploads (lesson videos and PDFs).
 app.UseStaticFiles();
+
+// A wrong page address answers with an Arabic 404 page; API paths keep their JSON answer.
+app.UseMiddleware<Bawabtk.Security.ArabicNotFoundMiddleware>();
 app.UseCors("AllowAll");
 app.UseAuthentication();
 app.UseAuthorization();

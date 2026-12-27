@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites.Student;
+using CleanArchitecture.Core.Entites.Student;
 using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.Student;
 using huzcodes.Endpoints.Abstractions;
@@ -26,6 +26,8 @@ namespace Bawabtk.REPR.EndPoints.Students.Create
                 ParentFullName=request.ParentFullName,
                 ParentJobTitle=request.ParentJobTitle,
                 ParentWhatsAppNumber=request.ParentWhatsAppNumber,
+                ParentPassword=request.ParentPassword,
+                ParentEmail=request.ParentEmail,
                 Password=request.Password,
                 ProfilePictureUrl=request.ProfilePictureUrl,
                 RelationType=request.RelationType,

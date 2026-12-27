@@ -9,6 +9,9 @@ namespace CleanArchitecture.Core.Entites.Users
         public DateTimeOffset ExpiresAt { get; set; }
         public DateTimeOffset? UsedAt { get; set; }
 
+        /// <summary>How many wrong codes were tried against this one code.</summary>
+        public int AttemptCount { get; set; }
+
         // Relations
         public User User { get; set; } = null!;
 
