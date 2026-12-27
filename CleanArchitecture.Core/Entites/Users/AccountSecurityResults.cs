@@ -1,18 +1,15 @@
 namespace CleanArchitecture.Core.Entites.Users
 {
-    /// <summary>Answer to "I forgot my password".</summary>
+    /// <summary>
+    /// Answer to "I forgot my password". The same object for a known and an unknown account:
+    /// the caller must not be able to tell which one it was.
+    /// </summary>
     public class PasswordResetRequestResult
     {
+        /// <summary>True when a code actually went out. Never sent to the client.</summary>
         public bool Sent { get; set; }
+
         public string Message { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Only filled while there is no email delivery in the project: the raw token the user
-        /// would otherwise receive by email. Empty when the account was not found.
-        /// </summary>
-        public string? ResetToken { get; set; }
-
-        public DateTimeOffset? ExpiresAt { get; set; }
     }
 
     /// <summary>An access token plus the refresh token that renews it.</summary>

@@ -1,4 +1,4 @@
-﻿namespace Bawabtk.REPR.EndPoints.Students.Create
+namespace Bawabtk.REPR.EndPoints.Students.Create
 {
     public class StudentRequest
     {
@@ -11,6 +11,11 @@
         public string? ProfilePictureUrl { get; set; }
         public string ParentFullName { get; set; } = string.Empty;
         public string ParentWhatsAppNumber { get; set; } = string.Empty;
+
+        /// <summary>The parent chooses his own password; the phone number is no longer the default.</summary>
+        public string? ParentPassword { get; set; }
+
+        public string? ParentEmail { get; set; }
         public string RelationType { get; set; } = "الأب";
         public string? ParentJobTitle { get; set; }
         public string? Address { get; set; }

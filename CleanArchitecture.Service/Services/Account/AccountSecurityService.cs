@@ -24,6 +24,7 @@ namespace CleanArchitecture.Service.Services.Account
         IRepository<UserEntity> userRepo,
         IRepository<PasswordResetTokenEntity> resetTokenRepo,
         IRepository<RefreshTokenEntity> refreshTokenRepo,
+        IResetCodeSender codeSender,
         AccountSecuritySettings settings) : IAccountSecurityService
     {
         // Same key the login endpoint signs with: one source, so the two can never drift apart.
@@ -32,7 +33,14 @@ namespace CleanArchitecture.Service.Services.Account
         private readonly IRepository<UserEntity> _userRepo = userRepo;
         private readonly IRepository<PasswordResetTokenEntity> _resetTokenRepo = resetTokenRepo;
         private readonly IRepository<RefreshTokenEntity> _refreshTokenRepo = refreshTokenRepo;
+        private readonly IResetCodeSender _codeSender = codeSender;
         private readonly AccountSecuritySettings _settings = settings;
+
+        // One answer for a known and an unknown account, so nobody can probe which numbers are registered.
+        private const string GenericResetAnswer = "لو الحساب موجود، هيوصلك كود على الإيميل أو واتساب";
+
+        // One answer for a wrong code, an expired code and a burnt code.
+        private const string InvalidCodeAnswer = "الكود غلط أو انتهت مدته، اطلب كود جديد";
 
         public async Task<PasswordResetRequestResult> RequestPasswordResetAsync(string emailOrPhone)
         {
@@ -41,68 +49,93 @@ namespace CleanArchitecture.Service.Services.Account
             if (identifier.Length == 0)
                 throw new ResultException("لازم تكتب البريد الإلكتروني أو رقم الموبايل", (int)HttpStatusCode.BadRequest);
 
-            var user = await _userRepo.FirstOrDefaultAsync(
-                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByEmailSpecifition(identifier));
+            var answer = new PasswordResetRequestResult { Message = GenericResetAnswer };
 
-            if (user == null)
-            {
-                user = await _userRepo.FirstOrDefaultAsync(
-                    new CleanArchitecture.Core.Entites.Users.Specefication.ReadByPhoneSpecification(identifier));
-            }
-
-            var result = new PasswordResetRequestResult
-            {
-                Message = "if this account exists, a reset link has been sent"
-            };
+            var user = await FindUserAsync(identifier);
 
             // Nothing is revealed about the account: an unknown identifier gets the same answer.
             if (user == null)
-                return result;
+                return answer;
 
-            var rawToken = CreateToken();
-            var expiresAt = DateTimeOffset.Now.AddMinutes(Math.Max(5, _settings.PasswordResetTokenMinutes));
+            var now = DateTimeOffset.Now;
+            var recent = await _resetTokenRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadResetTokensByUserSpecification(user.Id));
 
-            await _resetTokenRepo.AddAsync(new PasswordResetTokenEntity(user.Id, Hash(rawToken), expiresAt, user._UserId));
+            // Two codes a minute apart are almost always a double tap or a reload, and the hourly
+            // cap is what stops someone using the endpoint to spam a phone number.
+            var cooldown = Math.Max(10, _settings.PasswordResetRequestCooldownSeconds);
+            if (recent.Any(t => t.CreatedOn > now.AddSeconds(-cooldown)))
+                return answer;
 
-            result.Sent = true;
-            result.ExpiresAt = expiresAt;
+            if (recent.Count(t => t.CreatedOn > now.AddHours(-1)) >= Math.Max(1, _settings.PasswordResetRequestsPerHour))
+                return answer;
 
-            // No email sender in the project yet: hand the token back so it can be tested.
-            // Replace this with the email send, and turn ReturnPasswordResetTokenInResponse off.
-            if (_settings.ReturnPasswordResetTokenInResponse)
-                result.ResetToken = rawToken;
+            var code = CreateCode();
+            var expiresAt = now.AddMinutes(Math.Max(5, _settings.PasswordResetCodeMinutes));
 
-            return result;
+            await _resetTokenRepo.AddAsync(new PasswordResetTokenEntity(user.Id, Hash(code), expiresAt, user._UserId));
+
+            // The code leaves this process only towards the mailbox or the WhatsApp webhook.
+            var delivery = await _codeSender.SendAsync(user.Email, user.PhoneNumber, user.FullName, code);
+            answer.Sent = delivery.Sent;
+
+            return answer;
         }
 
-        public async Task ConfirmPasswordResetAsync(string resetToken, string newPassword)
+        public async Task ConfirmPasswordResetAsync(string emailOrPhone, string code, string newPassword)
         {
-            if (string.IsNullOrWhiteSpace(resetToken))
-                throw new ResultException("the reset token is required", (int)HttpStatusCode.BadRequest);
+            var identifier = (emailOrPhone ?? string.Empty).Trim();
+            var submitted = (code ?? string.Empty).Trim();
+
+            if (identifier.Length == 0 || submitted.Length == 0)
+                throw new ResultException(InvalidCodeAnswer, (int)HttpStatusCode.BadRequest);
+
+            var user = await FindUserAsync(identifier);
+
+            if (user == null)
+                throw new ResultException(InvalidCodeAnswer, (int)HttpStatusCode.BadRequest);
+
+            var now = DateTimeOffset.Now;
+            var tokens = await _resetTokenRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadResetTokensByUserSpecification(user.Id));
+
+            var stored = tokens.FirstOrDefault(t => t.UsedAt == null && t.ExpiresAt > now);
+
+            if (stored == null)
+                throw new ResultException(InvalidCodeAnswer, (int)HttpStatusCode.BadRequest);
+
+            var maxAttempts = Math.Max(1, _settings.PasswordResetMaxAttempts);
+
+            if (stored.AttemptCount >= maxAttempts)
+            {
+                await BurnAsync(stored, user);
+                throw new ResultException(InvalidCodeAnswer, (int)HttpStatusCode.BadRequest);
+            }
+
+            if (!CodeMatches(submitted, stored.TokenHash))
+            {
+                stored.AttemptCount++;
+                if (stored.AttemptCount >= maxAttempts)
+                    stored.UsedAt = now;
+
+                stored.ModifiedOn = now;
+                stored.ModifiedBy = user._UserId;
+                await _resetTokenRepo.UpdateAsync(stored);
+
+                throw new ResultException(InvalidCodeAnswer, (int)HttpStatusCode.BadRequest);
+            }
 
             PasswordPolicy.Ensure(newPassword);
 
-            var stored = await _resetTokenRepo.FirstOrDefaultAsync(
-                new CleanArchitecture.Core.Entites.Users.Specefication.ReadPasswordResetTokenByHashSpecification(Hash(resetToken.Trim())));
-
-            if (stored == null || stored.UsedAt != null || stored.ExpiresAt <= DateTimeOffset.Now)
-                throw new ResultException("the reset token is invalid or expired", (int)HttpStatusCode.BadRequest);
-
-            var user = await _userRepo.FirstOrDefaultAsync(
-                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByIdWithProfilesSpecification(stored.UserId));
-
-            if (user == null)
-                throw new ResultException("the account is not found", (int)HttpStatusCode.NotFound);
+            if (LooksLikePhoneNumber(newPassword, user.PhoneNumber))
+                throw new ResultException("كلمة السر الجديدة لازم تكون غير رقم الموبايل", (int)HttpStatusCode.BadRequest);
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
-            user.ModifiedOn = DateTimeOffset.Now;
+            user.ModifiedOn = now;
             user.ModifiedBy = user._UserId;
             await _userRepo.UpdateAsync(user);
 
-            stored.UsedAt = DateTimeOffset.Now;
-            stored.ModifiedOn = DateTimeOffset.Now;
-            stored.ModifiedBy = user._UserId;
-            await _resetTokenRepo.UpdateAsync(stored);
+            await BurnAsync(stored, user);
 
             // A password change ends every session that was opened with the old password.
             await RevokeAllAsync(user.Id, user._UserId);
@@ -244,6 +277,57 @@ namespace CleanArchitecture.Service.Services.Account
                 await _refreshTokenRepo.UpdateAsync(token);
             }
         }
+
+        private async Task<UserEntity?> FindUserAsync(string identifier)
+        {
+            var user = await _userRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByEmailSpecifition(identifier));
+
+            if (user == null)
+                user = await _userRepo.FirstOrDefaultAsync(
+                    new CleanArchitecture.Core.Entites.Users.Specefication.ReadByPhoneSpecification(identifier));
+
+            return user;
+        }
+
+        private async Task BurnAsync(PasswordResetTokenEntity token, UserEntity user)
+        {
+            token.UsedAt = DateTimeOffset.Now;
+            token.ModifiedOn = DateTimeOffset.Now;
+            token.ModifiedBy = user._UserId;
+            await _resetTokenRepo.UpdateAsync(token);
+        }
+
+        private static bool CodeMatches(string submitted, string storedHash)
+        {
+            var submittedBytes = Encoding.UTF8.GetBytes(Hash(submitted));
+            var storedBytes = Encoding.UTF8.GetBytes(storedHash ?? string.Empty);
+
+            return submittedBytes.Length == storedBytes.Length
+                   && CryptographicOperations.FixedTimeEquals(submittedBytes, storedBytes);
+        }
+
+        /// <summary>01012345678, 1012345678 and +201012345678 are the same number.</summary>
+        private static bool LooksLikePhoneNumber(string password, string? phoneNumber)
+        {
+            var candidate = DigitsOnly(password);
+            var phone = DigitsOnly(phoneNumber);
+
+            if (candidate.Length < 7 || phone.Length < 7)
+                return false;
+
+            var trimmedCandidate = candidate.TrimStart('0');
+            var trimmedPhone = phone.TrimStart('0');
+
+            return trimmedCandidate.EndsWith(trimmedPhone, StringComparison.Ordinal)
+                   || trimmedPhone.EndsWith(trimmedCandidate, StringComparison.Ordinal);
+        }
+
+        private static string DigitsOnly(string? value)
+            => new string((value ?? string.Empty).Where(char.IsDigit).ToArray());
+
+        private static string CreateCode()
+            => RandomNumberGenerator.GetInt32(100000, 1000000).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         private static string CreateToken()
         {

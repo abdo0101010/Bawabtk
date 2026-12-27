@@ -1,15 +1,24 @@
-﻿namespace Bawabtk
+namespace Bawabtk
 {
     public class Route
     {
         public static class ParentRoutes {
             public const string BaseUrl = "/Parent";
+            public const string MyChildren = BaseUrl + "/Me/Children";
+            public const string MyPassword = BaseUrl + "/Me/Password";
             public const string ReadById = BaseUrl + "/{ParentId}";
             public const string Create = BaseUrl + "/Create";
             public const string Delete = BaseUrl + "/{ParentId}";
             public const string Update = BaseUrl + "/{ParentId}";
 
 
+        }
+
+        public static class PublicRoutes
+        {
+            public const string BaseUrl = "/Public";
+            public const string Courses = BaseUrl + "/Courses";
+            public const string CourseById = Courses + "/{CourseId}";
         }
 
         public static class StudentRoutes
