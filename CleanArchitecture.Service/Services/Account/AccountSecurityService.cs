@@ -26,11 +26,8 @@ namespace CleanArchitecture.Service.Services.Account
         IRepository<RefreshTokenEntity> refreshTokenRepo,
         AccountSecuritySettings settings) : IAccountSecurityService
     {
-        // Same key the login endpoint signs with. It lives there as a constant today; when it
-        // moves to configuration, move both places together or the tokens stop matching.
-        private const string JwtKey = "this is my custom Secret key for authentication";
-
-        private const int MinPasswordLength = 6;
+        // Same key the login endpoint signs with: one source, so the two can never drift apart.
+        private static string JwtKey => JwtKeyProvider.Value;
 
         private readonly IRepository<UserEntity> _userRepo = userRepo;
         private readonly IRepository<PasswordResetTokenEntity> _resetTokenRepo = resetTokenRepo;
@@ -42,7 +39,7 @@ namespace CleanArchitecture.Service.Services.Account
             var identifier = (emailOrPhone ?? string.Empty).Trim();
 
             if (identifier.Length == 0)
-                throw new ResultException("you must send an email or a phone number", (int)HttpStatusCode.BadRequest);
+                throw new ResultException("لازم تكتب البريد الإلكتروني أو رقم الموبايل", (int)HttpStatusCode.BadRequest);
 
             var user = await _userRepo.FirstOrDefaultAsync(
                 new CleanArchitecture.Core.Entites.Users.Specefication.ReadByEmailSpecifition(identifier));
@@ -83,8 +80,7 @@ namespace CleanArchitecture.Service.Services.Account
             if (string.IsNullOrWhiteSpace(resetToken))
                 throw new ResultException("the reset token is required", (int)HttpStatusCode.BadRequest);
 
-            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < MinPasswordLength)
-                throw new ResultException($"the new password must be at least {MinPasswordLength} characters", (int)HttpStatusCode.BadRequest);
+            PasswordPolicy.Ensure(newPassword);
 
             var stored = await _resetTokenRepo.FirstOrDefaultAsync(
                 new CleanArchitecture.Core.Entites.Users.Specefication.ReadPasswordResetTokenByHashSpecification(Hash(resetToken.Trim())));
@@ -184,7 +180,7 @@ namespace CleanArchitecture.Service.Services.Account
             await _refreshTokenRepo.AddAsync(
                 new RefreshTokenEntity(user.Id, Hash(rawRefreshToken), refreshExpiresAt, user._UserId, createdByIp));
 
-            var accessExpiresAt = DateTimeOffset.Now.AddDays(Math.Max(1, _settings.AccessTokenDays));
+            var accessExpiresAt = DateTimeOffset.Now.AddMinutes(Math.Max(1, _settings.AccessTokenMinutes));
             var accessToken = CreateAccessToken(user, accessExpiresAt);
 
             return new TokenPairResult

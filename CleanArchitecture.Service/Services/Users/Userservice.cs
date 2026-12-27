@@ -30,7 +30,7 @@ namespace CleanArchitecture.Service.Services.User
                 identifier = (oContract.PhoneNumber ?? string.Empty).Trim();
 
             if (identifier.Length == 0)
-                throw new ResultException("you must send an email or a phone number", (int)HttpStatusCode.BadRequest);
+                throw new ResultException("لازم تكتب البريد الإلكتروني أو رقم الموبايل", (int)HttpStatusCode.BadRequest);
 
             // Email first, then the same value as a phone number.
             var user = await _userrepo.FirstOrDefaultAsync(new ReadByEmailSpecifition(identifier));
@@ -38,12 +38,16 @@ namespace CleanArchitecture.Service.Services.User
             if (user == null)
                 user = await _userrepo.FirstOrDefaultAsync(new ReadByPhoneSpecification(identifier));
 
+            // One message for an unknown account and for a wrong password: the old split told an
+            // attacker which half was right, and it was in English.
+            const string badCredentials = "البريد الإلكتروني أو رقم الموبايل أو كلمة السر غير صحيحة";
+
             if (user == null)
-                throw new ResultException("password or email is invaild", (int)HttpStatusCode.Unauthorized);
+                throw new ResultException(badCredentials, (int)HttpStatusCode.Unauthorized);
 
             bool isPasswordValid = BCrypt.Net.BCrypt.Verify(oContract.Password, user.PasswordHash);
             if (!isPasswordValid)
-                throw new ResultException("the password is invaild", (int)HttpStatusCode.Unauthorized);
+                throw new ResultException(badCredentials, (int)HttpStatusCode.Unauthorized);
 
             Guid targetGuid = user._UserId;
 
@@ -56,7 +60,7 @@ namespace CleanArchitecture.Service.Services.User
                 targetGuid = user.StudentProfile._StudentProfileId;
             }
 
-            string securityKey = "this is my custom Secret key for authentication";
+            string securityKey = CleanArchitecture.Service.Security.JwtKeyProvider.Value;
             var symmetricSecurityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(securityKey));
             var sgnr = new SigningCredentials(symmetricSecurityKey, SecurityAlgorithms.HmacSha256);
 
@@ -73,7 +77,8 @@ namespace CleanArchitecture.Service.Services.User
 
             var jwttoken = new JwtSecurityToken(
                 claims: userInfo,
-                expires: DateTime.UtcNow.AddDays(7),
+                // Short lived: /User/Token/Refresh keeps the session going.
+                expires: DateTime.UtcNow.AddMinutes(CleanArchitecture.Service.Security.JwtKeyProvider.AccessTokenMinutes),
                 signingCredentials: sgnr
             );
 

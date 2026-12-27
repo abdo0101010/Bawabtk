@@ -5,6 +5,7 @@ using CleanArchitecture.Core.Entites.Student;
 using CleanArchitecture.Core.Entites.Users;
 using CleanArchitecture.Core.Interfaces;
 using CleanArchitecture.Shared.Contract.ParentImplemention;
+using CleanArchitecture.Service.Security;
 using huzcodes.Extensions.Exceptions;
 using huzcodes.Persistence.Interfaces.Repositories;
 using System;
@@ -29,6 +30,7 @@ namespace CleanArchitecture.Service.Services.Parent
             var parentnumberexist = await _parentrepo.FirstOrDefaultAsync(specparent);
             if (parentnumberexist != null)
                 throw new ResultException("the number is exist please try with anthor number",((int)HttpStatusCode.BadRequest));
+            PasswordPolicy.Ensure(oContract.Password);
             var user = new Core.Entites.Users.User(oContract.FullName, oContract.PhoneNumber, BCrypt.Net.BCrypt.HashPassword(oContract.Password), UserRole.Parent, oContract.ProfilePictureUrl, oContract.Email);
             var newuser = await _userrepo.AddAsync(user);
 
