@@ -10,3 +10,7 @@ obj/
 
 # OS files
 Thumbs.db
+
+# Secrets - never commit these
+appsettings.Production.json
+.env

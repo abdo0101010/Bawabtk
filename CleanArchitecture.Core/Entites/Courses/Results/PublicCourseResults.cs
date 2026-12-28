@@ -14,3 +14,41 @@ namespace CleanArchitecture.Core.Entites.Courses.Results
         public string InstructorName { get; set; } = string.Empty;
     }
 }
+
+namespace CleanArchitecture.Core.Entites.Courses.Results
+{
+    /// <summary>
+    /// One module of a public course: its title and where it sits in the course. A visitor sees the
+    /// structure, never the material.
+    /// </summary>
+    public class PublicModule
+    {
+        public string Title { get; set; } = string.Empty;
+        public int Order { get; set; }
+        public List<PublicLesson> Lessons { get; set; } = new();
+    }
+
+    /// <summary>
+    /// One lesson as a visitor sees it: enough to judge the course, with nothing that could reach
+    /// the video, the PDF or an attachment. No URL of any kind belongs here.
+    /// </summary>
+    public class PublicLesson
+    {
+        public string Title { get; set; } = string.Empty;
+        public int Order { get; set; }
+        public int DurationMinutes { get; set; }
+        public bool IsFreePreview { get; set; }
+    }
+
+    /// <summary>The public course page: the card fields plus the structure.</summary>
+    public class PublicCourseDetail
+    {
+        public PublicCourseSummary Course { get; set; } = new();
+
+        /// <summary>Null when the course has no modules at all.</summary>
+        public List<PublicModule>? Modules { get; set; }
+
+        /// <summary>The flat lesson list, used only when there are no modules to group them under.</summary>
+        public List<PublicLesson>? Lessons { get; set; }
+    }
+}

@@ -39,6 +39,9 @@ namespace CleanArchitecture.Service.Services.Account
         // One answer for a known and an unknown account, so nobody can probe which numbers are registered.
         private const string GenericResetAnswer = "لو الحساب موجود، هيوصلك كود على الإيميل أو واتساب";
 
+        // How long a reset request waits for the delivery channel before answering anyway.
+        private static readonly TimeSpan DeliveryHeadStart = TimeSpan.FromSeconds(3);
+
         // One answer for a wrong code, an expired code and a burnt code.
         private const string InvalidCodeAnswer = "الكود غلط أو انتهت مدته، اطلب كود جديد";
 
@@ -76,8 +79,16 @@ namespace CleanArchitecture.Service.Services.Account
             await _resetTokenRepo.AddAsync(new PasswordResetTokenEntity(user.Id, Hash(code), expiresAt, user._UserId));
 
             // The code leaves this process only towards the mailbox or the WhatsApp webhook.
-            var delivery = await _codeSender.SendAsync(user.Email, user.PhoneNumber, user.FullName, code);
-            answer.Sent = delivery.Sent;
+            // The caller must not wait on a slow or unreachable webhook: the answer is the same
+            // sentence either way, so the send is given a short head start and then left to finish.
+            var sending = _codeSender.SendAsync(user.Email, user.PhoneNumber, user.FullName, code);
+
+            var finished = await Task.WhenAny(sending, Task.Delay(DeliveryHeadStart));
+
+            if (finished == sending && sending.IsCompletedSuccessfully)
+                answer.Sent = sending.Result.Sent;
+            else
+                _ = sending.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
 
             return answer;
         }

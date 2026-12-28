@@ -80,6 +80,7 @@ builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IResetCodeSender, C
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.ICenterService, CleanArchitecture.Service.Services.Center.CenterService>();
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IParentPortalService, CleanArchitecture.Service.Services.Parent.ParentPortalService>();
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPublicCatalogService, CleanArchitecture.Service.Services.Course.PublicCatalogService>();
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPreviewMediaService, CleanArchitecture.Service.Services.Course.PreviewMediaService>();
 
 // Notifications (appsettings.json -> "Notifications"): the API writes the log rows and n8n
 // does the actual WhatsApp delivery.

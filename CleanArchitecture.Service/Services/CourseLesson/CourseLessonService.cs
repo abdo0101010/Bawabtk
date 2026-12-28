@@ -134,7 +134,19 @@ namespace CleanArchitecture.Service.Services.CourseLesson
             var oData = await _Courselessonrepo.FirstOrDefaultAsync(spec);
             if (oData == null)
                 throw new ResultException("Cannot Found course Lesson becuase not found", ((int)HttpStatusCode.NotFound));
-            oData.Update(oContract.Title, oContract.VideoUrl, oContract.PdfUrl, oContract.DurationInMinutes, oContract.DurationInMinutes, oContract.IsFreePreview);
+            oData.Update(oContract.Title, oContract.VideoUrl, oContract.PdfUrl, oContract.DurationInMinutes, oContract.SortOrder, oContract.IsFreePreview);
+
+            // Moving a lesson to another unit is part of the same edit: the module in the body wins
+            // when one is sent, and an empty id means "keep the lesson where it is".
+            if (oContract.ModuleId != Guid.Empty)
+            {
+                var moduleSpec = new Core.Entites.CourseModules.Specification.ReadByIdSpecification(oContract.ModuleId);
+                var oModule = await _CourseModulerepo.FirstOrDefaultAsync(moduleSpec);
+                if (oModule == null)
+                    throw new ResultException("Cannot Found course moudle becuase not found", ((int)HttpStatusCode.NotFound));
+                oData.SetModule(oModule);
+            }
+
            await _Courselessonrepo.UpdateAsync(oData);
             var oResult = new CourseLessonContract()
             {

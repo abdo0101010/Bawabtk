@@ -4,71 +4,110 @@ using System.Text;
 using System.Text.Json;
 using CleanArchitecture.Core.Entites;
 using CleanArchitecture.Core.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace CleanArchitecture.Service.Notifications
 {
     /// <summary>
-    /// Posts one notification to an n8n webhook. n8n is what actually talks to WhatsApp;
+    /// Posts one notification to the n8n webhook. n8n is what actually talks to WhatsApp;
     /// this side only hands it a signed JSON body.
+    ///
+    /// It sends the same contract the reset code sends - event, recipientPhone, recipientName
+    /// and data at the top level - and reads the same "N8nWebhook" settings that are already on
+    /// the host, so the notification path needs no configuration of its own.
     /// </summary>
-    public class N8nNotificationDispatcher(NotificationSettings settings) : INotificationDispatcher
+    public class N8nNotificationDispatcher(IOptions<N8nWebhookOptions> options) : INotificationDispatcher
     {
         private static readonly HttpClient Http = new();
 
-        private readonly NotificationSettings _settings = settings;
+        private readonly N8nWebhookOptions _options = options.Value;
 
         public async Task<NotificationDispatchResult> DispatchAsync(string eventName, object payload, CancellationToken cancellationToken = default)
         {
-            var options = _settings.N8n ?? new N8nSettings();
-
-            if (!options.Enabled)
-                return new NotificationDispatchResult { Sent = false, Error = "n8n is turned off in the configuration" };
-
-            if (string.IsNullOrWhiteSpace(options.WebhookUrl) || options.WebhookUrl.StartsWith("PUT_", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(_options.Url) || _options.Url.StartsWith("PUT_", StringComparison.OrdinalIgnoreCase))
                 return new NotificationDispatchResult { Sent = false, Error = "the n8n webhook url is not configured" };
+
+            // The payload is the anonymous object the notification service builds. The phone and
+            // the name travel at the top level because that is what the workflow reads; the rest
+            // stays under data.
+            var recipientPhone = string.Empty;
+            var recipientName = string.Empty;
+            var data = new Dictionary<string, string>();
+
+            using (var document = JsonDocument.Parse(JsonSerializer.Serialize(payload)))
+            {
+                foreach (var property in document.RootElement.EnumerateObject())
+                {
+                    var value = property.Value.ValueKind == JsonValueKind.String
+                        ? property.Value.GetString() ?? string.Empty
+                        : property.Value.ToString();
+
+                    if (string.Equals(property.Name, "recipientPhone", StringComparison.OrdinalIgnoreCase))
+                        recipientPhone = value;
+                    else if (string.Equals(property.Name, "studentName", StringComparison.OrdinalIgnoreCase))
+                        recipientName = value;
+                    else
+                        data[property.Name] = value;
+                }
+            }
 
             var body = JsonSerializer.Serialize(new
             {
                 @event = eventName,
-                sentAt = DateTimeOffset.Now,
-                data = payload
+                recipientPhone,
+                recipientName,
+                data
             });
 
-            using var message = new HttpRequestMessage(HttpMethod.Post, options.WebhookUrl)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            };
+            var attempts = Math.Max(1, _options.MaxAttempts);
 
-            if (!string.IsNullOrWhiteSpace(options.Secret))
+            for (var attempt = 1; attempt <= attempts; attempt++)
             {
-                message.Headers.TryAddWithoutValidation("X-Bawabtk-Secret", options.Secret);
+                using var message = new HttpRequestMessage(HttpMethod.Post, _options.Url)
+                {
+                    Content = new StringContent(body, Encoding.UTF8, "application/json")
+                };
 
-                using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(options.Secret));
-                var signature = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
-                message.Headers.TryAddWithoutValidation("X-Bawabtk-Signature", signature);
+                if (!string.IsNullOrWhiteSpace(_options.Secret))
+                {
+                    message.Headers.TryAddWithoutValidation("X-Bawabtk-Secret", _options.Secret);
+
+                    using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_options.Secret));
+                    var signature = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
+                    message.Headers.TryAddWithoutValidation("X-Bawabtk-Signature", signature);
+                }
+
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(15));
+
+                try
+                {
+                    using var response = await Http.SendAsync(message, timeout.Token);
+                    var responseBody = await response.Content.ReadAsStringAsync(timeout.Token);
+
+                    if (response.IsSuccessStatusCode)
+                        return new NotificationDispatchResult { Sent = true };
+
+                    // The status n8n actually answered is what the log keeps, not a guess.
+                    var error = $"n8n answered {(int)response.StatusCode}: {Trim(responseBody, 250)}";
+
+                    if ((int)response.StatusCode is >= 400 and < 500)
+                        return new NotificationDispatchResult { Sent = false, Error = error };
+
+                    if (attempt == attempts)
+                        return new NotificationDispatchResult { Sent = false, Error = error };
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+                {
+                    if (attempt == attempts)
+                        return new NotificationDispatchResult { Sent = false, Error = Trim(ex.Message, 250) };
+                }
+
+                if (attempt < attempts)
+                    await Task.Delay(TimeSpan.FromSeconds(attempt * 2), cancellationToken);
             }
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, options.TimeoutSeconds)));
-
-            try
-            {
-                using var response = await Http.SendAsync(message, timeout.Token);
-                var responseBody = await response.Content.ReadAsStringAsync(timeout.Token);
-
-                if (!response.IsSuccessStatusCode)
-                    return new NotificationDispatchResult
-                    {
-                        Sent = false,
-                        Error = $"n8n answered {(int)response.StatusCode}: {Trim(responseBody, 250)}"
-                    };
-
-                return new NotificationDispatchResult { Sent = true };
-            }
-            catch (Exception ex)
-            {
-                return new NotificationDispatchResult { Sent = false, Error = Trim(ex.Message, 250) };
-            }
+            return new NotificationDispatchResult { Sent = false, Error = "n8n did not answer" };
         }
 
         private static string Trim(string? value, int maxLength)
