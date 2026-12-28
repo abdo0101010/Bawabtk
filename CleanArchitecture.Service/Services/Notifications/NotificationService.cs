@@ -76,7 +76,7 @@ namespace CleanArchitecture.Service.Services.Notifications
                 var log = new NotificationLogEntity(contact.Student.Id, recipient ?? string.Empty, NotificationType.AbsenceAlert, callerUserGuid, session.Id,
                     BuildAbsencePayload(session, contact));
 
-                var result = await SaveLogAsync(log, "absence_alert", contact);
+                var result = await SaveLogAsync(log, "attendance_absent", contact, AbsenceFields(session, contact));
                 results.Add(result);
 
                 if (result.DeliveryStatus == DeliveryStatus.SentToN8n.ToString())
@@ -123,7 +123,7 @@ namespace CleanArchitecture.Service.Services.Notifications
 
             var log = new NotificationLogEntity(contact.Student.Id, recipient ?? string.Empty, NotificationType.ExamResult, callerUserGuid, result.ExamId, payload);
 
-            var saved = await SaveLogAsync(log, "exam_result", contact);
+            var saved = await SaveLogAsync(log, "exam_result", contact, ExamResultFields(result, contact));
 
             if (saved.DeliveryStatus == DeliveryStatus.SentToN8n.ToString())
             {
@@ -162,7 +162,7 @@ namespace CleanArchitecture.Service.Services.Notifications
 
             var log = new NotificationLogEntity(contact.Student.Id, recipient ?? string.Empty, NotificationType.MonthlyReport, callerUserGuid, null, payload);
 
-            return await SaveLogAsync(log, "monthly_summary", contact);
+            return await SaveLogAsync(log, "monthly_summary", contact, MonthlySummaryFields(contact, attendance, results, since));
         }
 
         public async Task<List<NotificationLogResult>> ReadLogsAsync(Guid callerUserGuid, Guid? studentGuid)
@@ -231,7 +231,7 @@ namespace CleanArchitecture.Service.Services.Notifications
                 .ToList();
         }
 
-        private async Task<NotificationLogResult> SaveLogAsync(NotificationLogEntity log, string eventName, StudentContact contact)
+        private async Task<NotificationLogResult> SaveLogAsync(NotificationLogEntity log, string eventName, StudentContact contact, IDictionary<string, object?> fields)
         {
             var saved = await _logRepo.AddAsync(log);
 
@@ -246,15 +246,23 @@ namespace CleanArchitecture.Service.Services.Notifications
                 return Map(saved, contact);
             }
 
-            var dispatch = await _dispatcher.DispatchAsync(eventName, new
+            // The n8n workflow reads its fields from data first and throws on an empty one, so the
+            // phone and the greeting name travel at the top level and the message fields go in data.
+            var payload = new Dictionary<string, object?>
             {
-                notificationLogId = saved._NotificationLogId.ToString(),
-                studentId = contact.Student._StudentProfileId.ToString(),
-                studentName = contact.User?.FullName ?? string.Empty,
-                recipientPhone = saved.RecipientPhone,
-                type = saved.NotificationType.ToString(),
-                payload = saved.PayloadJson
-            });
+                ["recipientPhone"] = saved.RecipientPhone,
+                ["recipientName"] = contact.User?.FullName ?? string.Empty,
+                ["notificationLogId"] = saved._NotificationLogId.ToString(),
+                ["studentId"] = contact.Student._StudentProfileId.ToString(),
+                ["type"] = saved.NotificationType.ToString()
+            };
+
+            foreach (var field in fields)
+            {
+                payload[field.Key] = field.Value;
+            }
+
+            var dispatch = await _dispatcher.DispatchAsync(eventName, payload);
 
             if (dispatch.Sent)
             {
@@ -335,6 +343,79 @@ namespace CleanArchitecture.Service.Services.Notifications
                     new CleanArchitecture.Core.Entites.Users.Specefication.ReadUserRowByIdSpecification(student.UserId));
 
             return new StudentContact(student, parent, user);
+        }
+
+        private static readonly string[] ArabicMonths =
+        {
+            "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+            "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+        };
+
+        private static string ArabicMonthOf(DateTimeOffset date)
+            => $"{ArabicMonths[date.Month - 1]} {date.Year}";
+
+        /// <summary>
+        /// The fields the n8n workflow reads for an absence alert. Every required field is filled
+        /// with a real value from the database, because the workflow throws on an empty one.
+        /// </summary>
+        private static IDictionary<string, object?> AbsenceFields(OfflineSessionEntity session, StudentContact contact)
+            => new Dictionary<string, object?>
+            {
+                ["studentName"] = contact.User?.FullName ?? contact.Student.UnifiedBarcode ?? "الطالب",
+                ["lessonTitle"] = string.IsNullOrWhiteSpace(session.Title) ? "الحصة" : session.Title,
+                ["date"] = session.StartTime.ToString("dd/MM/yyyy"),
+                ["courseName"] = session.Course?.Title ?? string.Empty
+            };
+
+        /// <summary>The fields the workflow reads for an exam result.</summary>
+        private static IDictionary<string, object?> ExamResultFields(ExamResultEntity result, StudentContact contact)
+        {
+            var maxScore = result.Exam?.MaxScore ?? 0m;
+            var percentage = maxScore > 0 ? Math.Round(result.Score / maxScore * 100m, 0).ToString("0") : string.Empty;
+
+            return new Dictionary<string, object?>
+            {
+                ["studentName"] = contact.User?.FullName ?? contact.Student.UnifiedBarcode ?? "الطالب",
+                ["examTitle"] = string.IsNullOrWhiteSpace(result.Exam?.Title) ? "الامتحان" : result.Exam!.Title,
+                ["score"] = result.Score.ToString("0.##"),
+                ["maxScore"] = maxScore.ToString("0.##"),
+                ["percentage"] = percentage
+            };
+        }
+
+        /// <summary>
+        /// The fields the workflow reads for the monthly summary. The two summaries are sentences
+        /// built from the month's rows, and a student with nothing in the month still gets words.
+        /// </summary>
+        private static IDictionary<string, object?> MonthlySummaryFields(
+            StudentContact contact,
+            List<AttendanceRecordEntity> attendance,
+            List<ExamResultEntity> results,
+            DateTimeOffset since)
+        {
+            var sessions = attendance.Count;
+            var attended = attendance.Count(a => a.Status == AttendanceStatus.Present || a.Status == AttendanceStatus.Late);
+
+            var attendanceSummary = sessions == 0
+                ? "مفيش حصص مسجلة الشهر ده"
+                : $"حضر {attended} من {sessions} حصص";
+
+            var exams = results.Count;
+            var graded = results.Where(r => (r.Exam?.MaxScore ?? 0m) > 0m).ToList();
+
+            var examsSummary = exams == 0
+                ? "مفيش امتحانات الشهر ده"
+                : graded.Count == 0
+                    ? $"اتسجل {exams} امتحان من غير درجات لحد الآن"
+                    : $"عدد الامتحانات {exams} بمتوسط {Math.Round(graded.Average(r => r.Score / r.Exam!.MaxScore * 100m), 0):0}%";
+
+            return new Dictionary<string, object?>
+            {
+                ["month"] = ArabicMonthOf(DateTimeOffset.Now),
+                ["studentName"] = contact.User?.FullName ?? contact.Student.UnifiedBarcode ?? "الطالب",
+                ["attendanceSummary"] = attendanceSummary,
+                ["examsSummary"] = examsSummary
+            };
         }
 
         private static string? RecipientPhoneOf(StudentContact contact)

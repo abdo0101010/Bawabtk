@@ -44,9 +44,11 @@ namespace CleanArchitecture.Service.Notifications
 
                     if (string.Equals(property.Name, "recipientPhone", StringComparison.OrdinalIgnoreCase))
                         recipientPhone = value;
-                    else if (string.Equals(property.Name, "studentName", StringComparison.OrdinalIgnoreCase))
+                    else if (string.Equals(property.Name, "recipientName", StringComparison.OrdinalIgnoreCase))
                         recipientName = value;
                     else
+                        // Everything else - including studentName - stays in data, because that is
+                        // where the workflow looks for the fields it validates.
                         data[property.Name] = value;
                 }
             }
