@@ -1,4 +1,4 @@
-namespace Bawabtk
+﻿namespace Bawabtk
 {
     public class Route
     {
@@ -57,6 +57,8 @@ namespace Bawabtk
             public const string BaseUrl = "/Attendance";
             public const string ScanBarcode = BaseUrl + "/Scan";
             public const string Sessions = BaseUrl + "/Sessions";
+            public const string Log = BaseUrl + "/Log";
+            public const string OpenSession = BaseUrl + "/Sessions/Open";
             public const string CloseSession = BaseUrl + "/Sessions/{SessionId}/Close";
         }
         public static class CourseRoutes

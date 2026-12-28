@@ -1,4 +1,4 @@
-using Azure.Core;
+﻿using Azure.Core;
 using BCrypt.Net;
 using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Core.Entites.ParentsProfile.Specefication;
@@ -16,11 +16,27 @@ using static CleanArchitecture.Core.Entites.Enums;
 
 namespace CleanArchitecture.Service.Services.Student
 {
-    public class StudentService<TRequest, TResponse>(IRepository<Core.Entites.Users.User> userrepo,IRepository<StudentProfile>stdrepo,IRepository<ParentProfile>parentrepo) : IGenericServices<TRequest, TResponse>
+    public class StudentService<TRequest, TResponse>(IRepository<Core.Entites.Users.User> userrepo,IRepository<StudentProfile>stdrepo,IRepository<ParentProfile>parentrepo,
+        IRepository<Core.Entites.Enrollment.Enrollment> enrollmentrepo,
+        IRepository<Core.Entites.AttendanceRecord.AttendanceRecord> attendanceRepo,
+        IRepository<Core.Entites.Progress.LessonProgress> progressRepo,
+        IRepository<Core.Entites.Exams.ExamAttempt> attemptRepo,
+        IRepository<Core.Entites.AutomatedNotificationLog> notificationRepo,
+        IRepository<Core.Entites.Users.RefreshToken> refreshTokenRepo,
+        IRepository<Core.Entites.Users.PasswordResetToken> resetTokenRepo,
+        IRepository<Core.Entites.ExamResults.ExamResult> examResultRepo) : IGenericServices<TRequest, TResponse>
     {
         private readonly IRepository<Core.Entites.Users.User> _userrepo = userrepo;
         private readonly IRepository<StudentProfile> _stdrepo = stdrepo;
         private readonly IRepository<ParentProfile> _parentrepo = parentrepo;
+        private readonly IRepository<Core.Entites.Enrollment.Enrollment> _enrollmentrepo = enrollmentrepo;
+        private readonly IRepository<Core.Entites.AttendanceRecord.AttendanceRecord> _attendanceRepo = attendanceRepo;
+        private readonly IRepository<Core.Entites.Progress.LessonProgress> _progressRepo = progressRepo;
+        private readonly IRepository<Core.Entites.Exams.ExamAttempt> _attemptRepo = attemptRepo;
+        private readonly IRepository<Core.Entites.AutomatedNotificationLog> _notificationRepo = notificationRepo;
+        private readonly IRepository<Core.Entites.Users.RefreshToken> _refreshTokenRepo = refreshTokenRepo;
+        private readonly IRepository<Core.Entites.Users.PasswordResetToken> _resetTokenRepo = resetTokenRepo;
+        private readonly IRepository<Core.Entites.ExamResults.ExamResult> _examResultRepo = examResultRepo;
 
         public async ValueTask<TResponse> Create(TRequest request)
         {
@@ -133,13 +149,65 @@ namespace CleanArchitecture.Service.Services.Student
             return parentPassword;
         }
 
+        /// <summary>
+        /// Deletes a student completely: his attendance, progress, exam attempts and results, enrollments
+        /// and notifications first, then the profile, then his user row — and the parent row and parent
+        /// user too when this was their last child. The old version deleted only the profile, which left
+        /// a user row behind, so the public student count drifted away from the dashboard's.
+        /// </summary>
         public async ValueTask Delete(Guid id)
         {
             var spec = new Core.Entites.Student.Specefication.ReadByIdSpecification(id);
             var oData = await _stdrepo.FirstOrDefaultAsync(spec);
             if (oData == null)
                 throw new ResultException("cannot found this user", ((int)HttpStatusCode.NotFound));
+
+            var studentDbId = oData.Id;
+            var studentUserId = oData.UserId;
+            var parentDbId = oData.ParentId;
+
+            foreach (var row in await _attendanceRepo.ListAsync(new Core.Entites.Student.Specefication.StudentAttendanceSpecification(studentDbId)))
+                await _attendanceRepo.DeleteAsync(row);
+            foreach (var row in await _progressRepo.ListAsync(new Core.Entites.Student.Specefication.StudentLessonProgressSpecification(studentDbId)))
+                await _progressRepo.DeleteAsync(row);
+            foreach (var row in await _attemptRepo.ListAsync(new Core.Entites.Student.Specefication.StudentExamAttemptSpecification(studentDbId)))
+                await _attemptRepo.DeleteAsync(row);
+            foreach (var row in await _enrollmentrepo.ListAsync(new Core.Entites.Student.Specefication.StudentEnrollmentSpecification(studentDbId)))
+                await _enrollmentrepo.DeleteAsync(row);
+            foreach (var row in await _notificationRepo.ListAsync(new Core.Entites.Student.Specefication.StudentNotificationSpecification(studentDbId)))
+                await _notificationRepo.DeleteAsync(row);
+            foreach (var row in await _refreshTokenRepo.ListAsync(new Core.Entites.Student.Specefication.UserRefreshTokenSpecification(studentUserId)))
+                await _refreshTokenRepo.DeleteAsync(row);
+            foreach (var row in await _resetTokenRepo.ListAsync(new Core.Entites.Student.Specefication.UserPasswordResetTokenSpecification(studentUserId)))
+                await _resetTokenRepo.DeleteAsync(row);
+
+            foreach (var row in await _examResultRepo.ListAsync(new Core.Entites.Student.Specefication.StudentExamResultSpecification(studentDbId)))
+                await _examResultRepo.DeleteAsync(row);
+
             await _stdrepo.DeleteAsync(oData);
+
+            var studentUser = await _userrepo.FirstOrDefaultAsync(
+                new Core.Entites.Student.Specefication.ReadUserByIntIdSpecification(studentUserId));
+            if (studentUser != null)
+                await _userrepo.DeleteAsync(studentUser);
+
+            // The parent goes too when this was his last child in the platform.
+            var siblings = await _stdrepo.ListAsync(
+                new Core.Entites.Student.Specefication.StudentsByParentSpecification(parentDbId));
+            if (siblings.Count == 0)
+            {
+                var parent = await _parentrepo.FirstOrDefaultAsync(
+                    new Core.Entites.Student.Specefication.ReadParentByIntIdSpecification(parentDbId));
+                if (parent != null)
+                {
+                    var parentUserId = parent.UserId;
+                    await _parentrepo.DeleteAsync(parent);
+                    var parentUser = await _userrepo.FirstOrDefaultAsync(
+                        new Core.Entites.Student.Specefication.ReadUserByIntIdSpecification(parentUserId));
+                    if (parentUser != null)
+                        await _userrepo.DeleteAsync(parentUser);
+                }
+            }
         }
 
         public async ValueTask<List<TResponse>> Read()

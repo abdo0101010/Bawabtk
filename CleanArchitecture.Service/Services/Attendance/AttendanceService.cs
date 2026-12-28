@@ -21,7 +21,8 @@ namespace CleanArchitecture.Service.Services.Attendance
         IRepository<AttendanceRecord> attendanceRepo,
         IRepository<Enrollment> enrollmentRepo,
         IRepository<Core.Entites.Users.User> userRepo,
-        IRepository<Core.Entites.TeacherAssistants.TeacherAssistant> assistantRepo) : IAttendanceService<TRequest, TResponse>
+        IRepository<Core.Entites.TeacherAssistants.TeacherAssistant> assistantRepo,
+        IRepository<Core.Entites.Courses.Course> courseRepo) : IAttendanceService<TRequest, TResponse>
     {
         private readonly IRepository<OfflineSession> _sessionRepo = sessionRepo;
         private readonly IRepository<StudentProfile> _studentRepo = studentRepo;
@@ -29,6 +30,7 @@ namespace CleanArchitecture.Service.Services.Attendance
         private readonly IRepository<Enrollment> _enrollmentRepo = enrollmentRepo;
         private readonly IRepository<Core.Entites.Users.User> _userRepo = userRepo;
         private readonly IRepository<Core.Entites.TeacherAssistants.TeacherAssistant> _assistantRepo = assistantRepo;
+        private readonly IRepository<Core.Entites.Courses.Course> _courseRepo = courseRepo;
         public async ValueTask<TResponse> CloseSessionAndMarkAbsentAsync(Guid sessionId, Guid closedByUserId)
         {
             var sessionSpec = new Core.Entites.OfflineSession.Specefication.ReadByIdSpecification(sessionId);
@@ -136,6 +138,186 @@ namespace CleanArchitecture.Service.Services.Attendance
 
             return result;
         }
+        public async ValueTask<CleanArchitecture.Core.Entites.AttendanceRecord.Results.AttendanceLog> ReadLogAsync(Guid callerUserGuid, string? date, int take)
+        {
+            var caller = await _userRepo.FirstOrDefaultAsync(new ReadByIdSpecefication(callerUserGuid));
+            if (caller == null)
+                throw new ResultException("the caller is not known", (int)HttpStatusCode.Unauthorized);
+
+            var todayStart = new DateTimeOffset(DateTimeOffset.Now.Date, DateTimeOffset.Now.Offset);
+            var todayEnd = todayStart.AddDays(1);
+
+            var log = new CleanArchitecture.Core.Entites.AttendanceRecord.Results.AttendanceLog
+            {
+                Today = todayStart.ToString("yyyy-MM-dd")
+            };
+
+            // A teacher sees his own courses' sessions, an assistant the sessions of the teachers he works with.
+            var teacherIds = new List<int>();
+            if (caller.Role == UserRole.Teacher)
+                teacherIds.Add(caller.Id);
+            else if (caller.Role == UserRole.Assistant)
+            {
+                var links = await _assistantRepo.ListAsync(
+                    new Core.Entites.TeacherAssistants.Specification.ReadActiveByAssistantIdSpecification(caller.Id));
+                teacherIds.AddRange(links.Select(l => l.TeacherId));
+            }
+
+            if (teacherIds.Count == 0)
+                return log;
+
+            var allSessions = await _sessionRepo.ListAsync(new ReadAllWithCourseSpecification());
+            var sessionIds = allSessions
+                .Where(s => s.Course != null && teacherIds.Contains(s.Course.TeacherId))
+                .Select(s => s.Id)
+                .ToList();
+
+            if (sessionIds.Count == 0)
+                return log;
+
+            var records = await _attendanceRepo.ListAsync(new ReadForLogSpecification(sessionIds));
+            if (records.Count == 0)
+                return log;
+
+            // Today's numbers come from the records themselves, so they move the moment a scan is saved.
+            log.TodayPresentCount = records.Count(r => r.Status == AttendanceStatus.Present
+                && r.ScannedAt.HasValue && r.ScannedAt.Value >= todayStart && r.ScannedAt.Value < todayEnd);
+            log.TodayLateCount = records.Count(r => r.Status == AttendanceStatus.Late
+                && r.ScannedAt.HasValue && r.ScannedAt.Value >= todayStart && r.ScannedAt.Value < todayEnd);
+
+            DateTimeOffset? dayStart = null;
+            DateTimeOffset? dayEnd = null;
+            if (!string.IsNullOrWhiteSpace(date) && DateTime.TryParse(date, out var wanted))
+            {
+                dayStart = new DateTimeOffset(wanted.Date, DateTimeOffset.Now.Offset);
+                dayEnd = dayStart.Value.AddDays(1);
+            }
+
+            var pageSize = take <= 0 ? 200 : Math.Min(take, 500);
+
+            var rows = records
+                .Select(r => new { Record = r, At = r.ScannedAt ?? r.Session?.StartTime })
+                .Where(x => dayStart == null || (x.At.HasValue && x.At.Value >= dayStart && x.At.Value < dayEnd))
+                .OrderByDescending(x => x.At)
+                .Take(pageSize)
+                .ToList();
+
+            foreach (var row in rows)
+            {
+                var r = row.Record;
+                log.Records.Add(new CleanArchitecture.Core.Entites.AttendanceRecord.Results.AttendanceLogEntry
+                {
+                    AttendanceId = r._AttendanceId,
+                    StudentName = r.Student?.User?.FullName ?? string.Empty,
+                    StudentProfileGuid = r.Student?._StudentProfileId ?? Guid.Empty,
+                    Barcode = r.Student?.UnifiedBarcode ?? string.Empty,
+                    SessionId = r.Session?._SessionId ?? Guid.Empty,
+                    SessionTitle = r.Session?.Title ?? string.Empty,
+                    CourseTitle = r.Session?.Course?.Title ?? string.Empty,
+                    ScannedAt = r.ScannedAt,
+                    Date = row.At.HasValue ? row.At.Value.ToString("yyyy-MM-dd") : string.Empty,
+                    Time = row.At.HasValue ? row.At.Value.ToString("HH:mm") : string.Empty,
+                    Status = r.Status.ToString()
+                });
+            }
+
+            return log;
+        }
+
+        /// <summary>
+        /// Opens a session for a course so the scanner has something to scan into. If a session for
+        /// that course and day already exists it is moved to the open state; otherwise one is created.
+        /// A closed session for that day is left alone (a second session is created) so past attendance
+        /// can never be reopened by accident.
+        /// </summary>
+        public async ValueTask<CleanArchitecture.Core.Entites.OfflineSession.AttendanceSessionSummary> OpenSessionAsync(
+            Guid callerUserGuid, Guid courseId, string? date, string? title, int? centerId, int? roomId)
+        {
+            var caller = await _userRepo.FirstOrDefaultAsync(new ReadByIdSpecefication(callerUserGuid));
+            if (caller == null)
+                throw new ResultException("the caller is not known", (int)HttpStatusCode.Unauthorized);
+
+            if (courseId == Guid.Empty)
+                throw new ResultException("لازم تبعت الكورس", (int)HttpStatusCode.BadRequest);
+
+            var course = await _courseRepo.FirstOrDefaultAsync(
+                new Core.Entites.Courses.Specification.ReadByIdSpecification(courseId));
+            if (course == null)
+                throw new ResultException("الكورس مش موجود", (int)HttpStatusCode.NotFound);
+
+            // A teacher may only open sessions on his own course; an assistant on a course of a teacher he works with.
+            var allowed = caller.Role == UserRole.Teacher
+                ? course.TeacherId == caller.Id
+                : false;
+
+            if (!allowed && caller.Role == UserRole.Assistant)
+            {
+                var links = await _assistantRepo.ListAsync(
+                    new Core.Entites.TeacherAssistants.Specification.ReadActiveByAssistantIdSpecification(caller.Id));
+                allowed = links.Any(l => l.TeacherId == course.TeacherId);
+            }
+
+            if (!allowed)
+                throw new ResultException("الحساب ده مش مسموح له بالعملية دي.", (int)HttpStatusCode.Forbidden);
+
+            var now = DateTimeOffset.Now;
+            DateTimeOffset day;
+            if (!string.IsNullOrWhiteSpace(date) && DateTime.TryParse(date, out var parsed))
+                day = new DateTimeOffset(parsed.Date, now.Offset);
+            else
+                day = new DateTimeOffset(now.Date, now.Offset);
+
+            var dayEnd = day.AddDays(1);
+
+            var sessions = await _sessionRepo.ListAsync(new ReadAllWithCourseSpecification());
+            var sameDay = sessions
+                .Where(s => s.CourseId == course.Id && s.StartTime >= day && s.StartTime < dayEnd)
+                .OrderByDescending(s => s.StartTime)
+                .ToList();
+
+            var session = sameDay.FirstOrDefault(s => s.Status != SessionStatus.Closed);
+            var created = false;
+
+            if (session == null)
+            {
+                session = new OfflineSession(
+                    courseId: course.Id,
+                    title: string.IsNullOrWhiteSpace(title) ? $"حصة {course.Title} - {day:yyyy-MM-dd}" : title!.Trim(),
+                    centerName: string.Empty,
+                    startTime: day.AddHours(now.Hour).AddMinutes(now.Minute),
+                    endTime: day.AddHours(now.Hour).AddMinutes(now.Minute).AddHours(2),
+                    createdBy: callerUserGuid);
+                session.CenterId = centerId;
+                session.RoomId = roomId;
+                await _sessionRepo.AddAsync(session);
+                created = true;
+            }
+
+            if (session.Status != SessionStatus.ActiveScanning)
+            {
+                session.OpenScanning(callerUserGuid);
+                await _sessionRepo.UpdateAsync(session);
+            }
+
+            var records = await _attendanceRepo.ListAsync(new ReadSessionAttendanceSpecification(session.Id));
+
+            return new CleanArchitecture.Core.Entites.OfflineSession.AttendanceSessionSummary
+            {
+                SessionId = session._SessionId,
+                Title = session.Title,
+                CourseTitle = course.Title,
+                CenterName = session.CenterName,
+                RoomNumber = session.RoomNumber,
+                StartTime = session.StartTime,
+                EndTime = session.EndTime,
+                Status = session.Status.ToString(),
+                PresentCount = records.Count(r => r.Status == AttendanceStatus.Present),
+                LateCount = records.Count(r => r.Status == AttendanceStatus.Late),
+                AbsentCount = records.Count(r => r.Status == AttendanceStatus.Absent),
+                IsOpen = session.Status != SessionStatus.Closed
+            };
+        }
+
         public async ValueTask<TResponse> ScanBarcodeAsync(TRequest request)
         {
             var oContract=request as AttendanceOperationContract;
