@@ -17,7 +17,9 @@ namespace Bawabtk.Security
             "/User/Login",
             // The public catalogue is what a visitor sees before he has an account.
             "/Public/Courses",
-            "/Public/Courses/{CourseId}"
+            "/Public/Courses/{CourseId}",
+            "/Public/Stats",
+            "/Public/Courses/{CourseId}/Preview"
         };
 
         public void Apply(ControllerModel controller)

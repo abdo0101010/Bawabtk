@@ -1,4 +1,5 @@
 using CleanArchitecture.Core.Entites.Courses.Results;
+using static CleanArchitecture.Core.Entites.Enums;
 using CleanArchitecture.Core.Interfaces;
 using huzcodes.Persistence.Interfaces.Repositories;
 using CourseEntity = CleanArchitecture.Core.Entites.Courses.Course;
@@ -51,6 +52,105 @@ namespace CleanArchitecture.Service.Services.Course
             var summaries = await BuildSummariesAsync(new List<CourseEntity> { course });
 
             return summaries.FirstOrDefault();
+        }
+
+        public async Task<PublicCourseDetail?> ReadCourseDetailAsync(Guid courseId, CancellationToken cancellationToken = default)
+        {
+            if (courseId == Guid.Empty)
+                return null;
+
+            var course = await _courseRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Courses.Specification.PublishedCourseByIdSpecification(courseId));
+
+            if (course == null)
+                return null;
+
+            var summaries = await BuildSummariesAsync(new List<CourseEntity> { course });
+            var summary = summaries.FirstOrDefault();
+
+            if (summary == null)
+                return null;
+
+            var modules = await _moduleRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.CourseModules.Specification.ReadByCourseIdsSpecification(new[] { course.Id }));
+
+            var moduleIds = modules.Select(m => m.Id).ToArray();
+
+            var lessons = moduleIds.Length == 0
+                ? new List<LessonEntity>()
+                : await _lessonRepo.ListAsync(
+                    new CleanArchitecture.Core.Entites.CourseLessons.Specification.ReadByModuleIdsSpecification(moduleIds));
+
+            var detail = new PublicCourseDetail { Course = summary };
+
+            if (modules.Count == 0)
+            {
+                // Nothing to group under: a flat list with no module wrapper, not an invented module.
+                detail.Lessons = lessons
+                    .OrderBy(l => l.SortOrder)
+                    .Select(MapLesson)
+                    .ToList();
+
+                return detail;
+            }
+
+            detail.Modules = modules
+                .OrderBy(m => m.SortOrder)
+                .Select(module => new PublicModule
+                {
+                    Title = module.Title,
+                    Order = module.SortOrder,
+                    Lessons = lessons
+                        .Where(l => l.ModuleId == module.Id)
+                        .OrderBy(l => l.SortOrder)
+                        .Select(MapLesson)
+                        .ToList()
+                })
+                .ToList();
+
+            return detail;
+        }
+
+        private static PublicLesson MapLesson(LessonEntity lesson) => new()
+        {
+            Title = lesson.Title,
+            Order = lesson.SortOrder,
+            DurationMinutes = lesson.DurationInMinutes,
+            IsFreePreview = lesson.IsFreePreview
+        };
+
+        public async Task<PublicStats> ReadStatsAsync(CancellationToken cancellationToken = default)
+        {
+            var publishedCourses = await _courseRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Courses.Specification.PublishedCoursesSpecification());
+
+            var courseIds = publishedCourses.Select(c => c.Id).ToArray();
+
+            var modules = courseIds.Length == 0
+                ? new List<ModuleEntity>()
+                : await _moduleRepo.ListAsync(
+                    new CleanArchitecture.Core.Entites.CourseModules.Specification.ReadByCourseIdsSpecification(courseIds));
+
+            var moduleIds = modules.Select(m => m.Id).ToArray();
+
+            var lessons = moduleIds.Length == 0
+                ? new List<LessonEntity>()
+                : await _lessonRepo.ListAsync(
+                    new CleanArchitecture.Core.Entites.CourseLessons.Specification.ReadByModuleIdsSpecification(moduleIds));
+
+            var students = await _userRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByRoleSpecification(CleanArchitecture.Core.Entites.Enums.UserRole.Student));
+
+            var teachers = await _userRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByRoleSpecification(CleanArchitecture.Core.Entites.Enums.UserRole.Teacher));
+
+            return new PublicStats
+            {
+                PublishedCourses = publishedCourses.Count,
+                Students = students.Count,
+                Teachers = teachers.Count,
+                Lessons = lessons.Count
+            };
         }
 
         private async Task<List<PublicCourseSummary>> BuildSummariesAsync(List<CourseEntity> courses)

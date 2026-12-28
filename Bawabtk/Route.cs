@@ -19,6 +19,8 @@ namespace Bawabtk
             public const string BaseUrl = "/Public";
             public const string Courses = BaseUrl + "/Courses";
             public const string CourseById = Courses + "/{CourseId}";
+            public const string Stats = BaseUrl + "/Stats";
+            public const string Preview = Courses + "/{CourseId}/Preview";
         }
 
         public static class StudentRoutes

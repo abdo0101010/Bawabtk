@@ -41,22 +41,70 @@ namespace Bawabtk.REPR.EndPoints.Course.Public
     }
 
     [AllowAnonymous]
-    public class PublicCourse(IPublicCatalogService catalog) : EndpointsAsync.WithRequest<PublicCourseByIdRequest>.WithActionResult<PublicCourseResponse>
+    /// <summary>
+    /// One course as a visitor sees it: the card fields plus the module and lesson structure.
+    /// Titles, order, duration and the preview flag only - never a video, a PDF or an attachment.
+    /// </summary>
+    public class PublicCourse(IPublicCatalogService catalog) : EndpointsAsync.WithRequest<PublicCourseByIdRequest>.WithActionResult<PublicCourseDetailResponse>
     {
         private readonly IPublicCatalogService _catalog = catalog;
 
         [HttpGet(Route.PublicRoutes.CourseById)]
-        public override async Task<ActionResult<PublicCourseResponse>> HandleAsync(PublicCourseByIdRequest request, CancellationToken cancellationToken = default)
+        public override async Task<ActionResult<PublicCourseDetailResponse>> HandleAsync(PublicCourseByIdRequest request, CancellationToken cancellationToken = default)
         {
             if (request.CourseId == Guid.Empty)
                 throw new ResultException("الكورس مش موجود", (int)HttpStatusCode.NotFound);
 
-            var course = await _catalog.ReadCourseAsync(request.CourseId, cancellationToken);
+            var detail = await _catalog.ReadCourseDetailAsync(request.CourseId, cancellationToken);
 
-            if (course == null)
+            if (detail == null)
                 throw new ResultException("الكورس مش موجود", (int)HttpStatusCode.NotFound);
 
-            return Ok(PublicCourses.Map(course));
+            var card = PublicCourses.Map(detail.Course);
+
+            return Ok(new PublicCourseDetailResponse
+            {
+                CourseId = card.CourseId,
+                Title = card.Title,
+                Description = card.Description,
+                ThumbnailUrl = card.ThumbnailUrl,
+                CourseType = card.CourseType,
+                Price = card.Price,
+                GradeLevel = card.GradeLevel,
+                LessonCount = card.LessonCount,
+                InstructorName = card.InstructorName,
+                Modules = detail.Modules?.Select(module => new PublicModuleResponse
+                {
+                    Title = module.Title,
+                    Order = module.Order,
+                    Lessons = module.Lessons.Select(MapLesson).ToList()
+                }).ToList(),
+                Lessons = detail.Lessons?.Select(MapLesson).ToList()
+            });
+        }
+
+        private static PublicLessonResponse MapLesson(PublicLesson lesson) => new()
+        {
+            Title = lesson.Title,
+            Order = lesson.Order,
+            DurationMinutes = lesson.DurationMinutes,
+            IsFreePreview = lesson.IsFreePreview
+        };
+    }
+
+    /// <summary>
+    /// The numbers the homepage shows. Counted from the database on every call; a fresh install
+    /// answers zeros, which is the truth, instead of the made-up figures the page used to print.
+    /// </summary>
+    [AllowAnonymous]
+    public class PublicStatsEndpoint(IPublicCatalogService catalog) : EndpointsAsync.WithoutRequest.WithActionResult<PublicStats>
+    {
+        private readonly IPublicCatalogService _catalog = catalog;
+
+        [HttpGet(Route.PublicRoutes.Stats)]
+        public override async Task<ActionResult<PublicStats>> HandleAsync(CancellationToken cancellationToken = default)
+        {
+            return Ok(await _catalog.ReadStatsAsync(cancellationToken));
         }
     }
 
@@ -71,6 +119,32 @@ namespace Bawabtk.REPR.EndPoints.Course.Public
     {
         [FromRoute]
         public Guid CourseId { get; set; }
+    }
+
+    /// <summary>The course page: the card fields, then either modules with their lessons or a flat lesson list.</summary>
+    public class PublicCourseDetailResponse : PublicCourseResponse
+    {
+        /// <summary>Null when the course has no modules.</summary>
+        public List<PublicModuleResponse>? Modules { get; set; }
+
+        /// <summary>The flat list, used only when there are no modules to group the lessons under.</summary>
+        public List<PublicLessonResponse>? Lessons { get; set; }
+    }
+
+    public class PublicModuleResponse
+    {
+        public string Title { get; set; } = string.Empty;
+        public int Order { get; set; }
+        public List<PublicLessonResponse> Lessons { get; set; } = new();
+    }
+
+    /// <summary>A lesson as a visitor sees it: no URL, no file name, nothing that reaches the material.</summary>
+    public class PublicLessonResponse
+    {
+        public string Title { get; set; } = string.Empty;
+        public int Order { get; set; }
+        public int DurationMinutes { get; set; }
+        public bool IsFreePreview { get; set; }
     }
 
     public class PublicCourseResponse
