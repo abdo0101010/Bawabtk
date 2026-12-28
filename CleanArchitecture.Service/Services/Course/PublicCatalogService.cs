@@ -17,12 +17,14 @@ namespace CleanArchitecture.Service.Services.Course
         IRepository<CourseEntity> courseRepo,
         IRepository<ModuleEntity> moduleRepo,
         IRepository<LessonEntity> lessonRepo,
-        IRepository<UserEntity> userRepo) : IPublicCatalogService
+        IRepository<UserEntity> userRepo,
+        IRepository<CleanArchitecture.Core.Entites.Student.StudentProfile> studentProfileRepo) : IPublicCatalogService
     {
         private readonly IRepository<CourseEntity> _courseRepo = courseRepo;
         private readonly IRepository<ModuleEntity> _moduleRepo = moduleRepo;
         private readonly IRepository<LessonEntity> _lessonRepo = lessonRepo;
         private readonly IRepository<UserEntity> _userRepo = userRepo;
+        private readonly IRepository<CleanArchitecture.Core.Entites.Student.StudentProfile> _studentProfileRepo = studentProfileRepo;
 
         public async Task<List<PublicCourseSummary>> ReadCoursesAsync(string? gradeLevel, CancellationToken cancellationToken = default)
         {
@@ -138,8 +140,11 @@ namespace CleanArchitecture.Service.Services.Course
                 : await _lessonRepo.ListAsync(
                     new CleanArchitecture.Core.Entites.CourseLessons.Specification.ReadByModuleIdsSpecification(moduleIds));
 
-            var students = await _userRepo.ListAsync(
-                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByRoleSpecification(CleanArchitecture.Core.Entites.Enums.UserRole.Student));
+            // Counted from the student profiles, the same rows the teacher dashboard lists. Counting
+            // user rows here made the public number drift one higher every time a delete left a user
+            // behind, and it disagreed with what the dashboard showed.
+            var students = await _studentProfileRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Student.Specefication.ReadSpecefication());
 
             var teachers = await _userRepo.ListAsync(
                 new CleanArchitecture.Core.Entites.Users.Specefication.ReadByRoleSpecification(CleanArchitecture.Core.Entites.Enums.UserRole.Teacher));
