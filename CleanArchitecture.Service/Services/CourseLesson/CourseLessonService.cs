@@ -21,12 +21,13 @@ namespace CleanArchitecture.Service.Services.CourseLesson
             var Module = await _CourseModulerepo.FirstOrDefaultAsync(SpecModule);
             if (Module == null)
                 throw new ResultException("Cannot Create course moudle becuase not found Module", ((int)HttpStatusCode.BadRequest));
-            var oData = new Core.Entites.CourseLessons.CourseLesson(oContrct.Title,oContrct.VideoUrl,oContrct.PdfUrl,oContrct.DurationInMinutes,oContrct.SortOrder,oContrct.IsFreePreview,Guid.Empty);
+            var oData = new Core.Entites.CourseLessons.CourseLesson(oContrct.Title,oContrct.VideoUrl,oContrct.PdfUrl,oContrct.DurationInMinutes,oContrct.SortOrder,oContrct.IsFreePreview,Guid.Empty,oContrct.DurationSeconds);
             oData.SetModule(Module);
             await _Courselessonrepo.AddAsync(oData);
             var oResult = new CourseLessonContract()
             {
                 DurationInMinutes=oData.DurationInMinutes,
+                DurationSeconds=oData.DurationSeconds,
                 IsFreePreview=oData.IsFreePreview,
                 ModuleId=Module._ModuleId,
                 PdfUrl=oData.PdfUrl,
@@ -57,6 +58,7 @@ namespace CleanArchitecture.Service.Services.CourseLesson
             var oResult = CourseLesson.Select(c => new CourseLessonContract()
             {
                 DurationInMinutes = c.DurationInMinutes,
+                DurationSeconds = c.DurationSeconds,
                 IsFreePreview = c.IsFreePreview,
                 ModuleId = c.Module._ModuleId,
                 PdfUrl = c.PdfUrl,
@@ -81,6 +83,7 @@ namespace CleanArchitecture.Service.Services.CourseLesson
             var oResult = new CourseLessonContract()
             {
                 DurationInMinutes = oData.DurationInMinutes,
+                DurationSeconds = oData.DurationSeconds,
                 IsFreePreview = oData.IsFreePreview,
                 ModuleId = oData.Module._ModuleId,
                 PdfUrl = oData.PdfUrl,
@@ -111,6 +114,7 @@ namespace CleanArchitecture.Service.Services.CourseLesson
             var oResult = new CourseLessonContract()
             {
                 DurationInMinutes = CourseLesson.DurationInMinutes,
+                DurationSeconds = CourseLesson.DurationSeconds,
                 IsFreePreview = CourseLesson.IsFreePreview,
                 ModuleId = CourseLesson.Module._ModuleId,
                 PdfUrl = CourseLesson.PdfUrl,
@@ -134,7 +138,7 @@ namespace CleanArchitecture.Service.Services.CourseLesson
             var oData = await _Courselessonrepo.FirstOrDefaultAsync(spec);
             if (oData == null)
                 throw new ResultException("Cannot Found course Lesson becuase not found", ((int)HttpStatusCode.NotFound));
-            oData.Update(oContract.Title, oContract.VideoUrl, oContract.PdfUrl, oContract.DurationInMinutes, oContract.SortOrder, oContract.IsFreePreview);
+            oData.Update(oContract.Title, oContract.VideoUrl, oContract.PdfUrl, oContract.DurationInMinutes, oContract.SortOrder, oContract.IsFreePreview, oContract.DurationSeconds);
 
             // Moving a lesson to another unit is part of the same edit: the module in the body wins
             // when one is sent, and an empty id means "keep the lesson where it is".

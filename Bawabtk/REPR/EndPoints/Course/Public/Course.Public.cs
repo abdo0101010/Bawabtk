@@ -1,4 +1,4 @@
-using Bawabtk.Security;
+﻿using Bawabtk.Security;
 using CleanArchitecture.Core.Entites.Courses.Results;
 using CleanArchitecture.Core.Interfaces;
 using huzcodes.Endpoints.Abstractions;
@@ -88,6 +88,7 @@ namespace Bawabtk.REPR.EndPoints.Course.Public
             Title = lesson.Title,
             Order = lesson.Order,
             DurationMinutes = lesson.DurationMinutes,
+            DurationSeconds = lesson.DurationSeconds,
             IsFreePreview = lesson.IsFreePreview
         };
     }
@@ -144,6 +145,7 @@ namespace Bawabtk.REPR.EndPoints.Course.Public
         public string Title { get; set; } = string.Empty;
         public int Order { get; set; }
         public int DurationMinutes { get; set; }
+        public int DurationSeconds { get; set; }
         public bool IsFreePreview { get; set; }
     }
 

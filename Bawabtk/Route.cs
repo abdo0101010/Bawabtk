@@ -1,4 +1,4 @@
-﻿namespace Bawabtk
+namespace Bawabtk
 {
     public class Route
     {
@@ -121,6 +121,16 @@
             public const string Create = BaseUrl + "/Create";
             public const string UpdateQuestionId = QuestionRoutes.ReadById + ReadById;
             public const string ReadSingleQuestionOptionByQuestionId = QuestionRoutes.ReadById + "/{OptionId}";
+        }
+
+        public static class StaffRoutes
+        {
+            public const string BaseUrl = "/Staff";
+            public const string List = BaseUrl;
+            public const string Create = BaseUrl + "/Create";
+            public const string Permissions = BaseUrl + "/Permissions";
+            public const string Active = BaseUrl + "/Active";
+            public const string Audit = BaseUrl + "/Audit";
         }
 
         public static class ExamSubmissionRoutes

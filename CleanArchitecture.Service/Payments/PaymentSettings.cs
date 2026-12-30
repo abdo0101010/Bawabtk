@@ -39,6 +39,13 @@ namespace CleanArchitecture.Service.Payments
         /// <summary>The vendor API key, used to verify the HMAC on webhooks.</summary>
         public string WebhookHashKey { get; set; } = string.Empty;
 
+        /// <summary>
+        /// Second accepted webhook key while we confirm which one Fawaterak signs with: the dashboard
+        /// labels the 50-char HASH API key for webhook matching, while the config has held the providerKey.
+        /// TEMPORARY: once a real payment arrives, keep the key that matched and delete the other.
+        /// </summary>
+        public string? WebhookHashKeyAlt { get; set; }
+
         public string SuccessUrl { get; set; } = string.Empty;
         public string FailUrl { get; set; } = string.Empty;
         public string PendingUrl { get; set; } = string.Empty;

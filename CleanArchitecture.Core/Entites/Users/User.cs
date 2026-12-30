@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites.Courses;
+using CleanArchitecture.Core.Entites.Courses;
 using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Core.Entites.Student;
 
@@ -14,6 +14,10 @@ namespace CleanArchitecture.Core.Entites.Users
         public string? ProfilePictureUrl { get; set; }
         public Enums.UserRole Role { get; set; }
         public bool IsActive { get; set; } = true;
+
+        // The platform owner: cannot be deactivated and cannot have permissions taken away, so
+        // nobody can lock the owner (and the whole team screen) out by accident.
+        public bool IsOwner { get; set; }
 
         // Relations
         public StudentProfile? StudentProfile { get; set; }

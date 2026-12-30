@@ -63,6 +63,9 @@ builder.Configuration.GetSection("PaymentSettings").Bind(paymentSettings);
 builder.Services.AddSingleton(paymentSettings);
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPaymentProvider, CleanArchitecture.Service.Payments.FawaterakPaymentProvider>();
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPaymentService, CleanArchitecture.Service.Services.Payment.PaymentService>();
+
+// Team screen: assistants, their permissions, and the audit trail of every change.
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IStaffService, CleanArchitecture.Service.Services.Staff.StaffService>();
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IProgressService, CleanArchitecture.Service.Services.Progress.ProgressService>();
 
 // Password reset and refresh tokens (appsettings.json -> "Security").

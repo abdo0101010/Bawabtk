@@ -51,5 +51,12 @@ namespace CleanArchitecture.Core.Interfaces
 
         /// <summary>The caller's numeric User.Id, or 0 when the caller has no user row.</summary>
         Task<int> CallerUserIdAsync();
+
+        /// <summary>
+        /// The one permission check the team screen relies on: may this user do at least
+        /// <paramref name="level"/> inside <paramref name="scope"/>. The owner always may, a
+        /// teacher may on their own data, an assistant only when a permission row grants it.
+        /// </summary>
+        Task<bool> CanAsync(Guid userId, CleanArchitecture.Core.Entites.Staff.StaffScope scope, CleanArchitecture.Core.Entites.Staff.StaffLevel level);
     }
 }

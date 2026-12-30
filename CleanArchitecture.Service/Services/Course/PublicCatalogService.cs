@@ -1,4 +1,4 @@
-using CleanArchitecture.Core.Entites.Courses.Results;
+﻿using CleanArchitecture.Core.Entites.Courses.Results;
 using static CleanArchitecture.Core.Entites.Enums;
 using CleanArchitecture.Core.Interfaces;
 using huzcodes.Persistence.Interfaces.Repositories;
@@ -118,6 +118,7 @@ namespace CleanArchitecture.Service.Services.Course
             Title = lesson.Title,
             Order = lesson.SortOrder,
             DurationMinutes = lesson.DurationInMinutes,
+            DurationSeconds = lesson.DurationSeconds,
             IsFreePreview = lesson.IsFreePreview
         };
 

@@ -1,4 +1,4 @@
-namespace CleanArchitecture.Core.Entites.Courses.Results
+﻿namespace CleanArchitecture.Core.Entites.Courses.Results
 {
     /// <summary>One card on the public catalogue: enough for a visitor to decide, nothing private.</summary>
     public class PublicCourseSummary
@@ -37,6 +37,7 @@ namespace CleanArchitecture.Core.Entites.Courses.Results
         public string Title { get; set; } = string.Empty;
         public int Order { get; set; }
         public int DurationMinutes { get; set; }
+        public int DurationSeconds { get; set; }
         public bool IsFreePreview { get; set; }
     }
 

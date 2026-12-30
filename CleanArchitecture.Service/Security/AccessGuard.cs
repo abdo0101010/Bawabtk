@@ -34,6 +34,7 @@ namespace CleanArchitecture.Service.Security
         IRepository<RoomEntity> roomRepo,
         IRepository<OfflineSessionEntity> sessionRepo,
         IRepository<TeacherAssistantEntity> assistantLinkRepo,
+        IRepository<CleanArchitecture.Core.Entites.Staff.StaffPermission> staffPermissionRepo,
         ICurrentUser currentUser) : IAccessGuard
     {
         private readonly IRepository<UserEntity> _userRepo = userRepo;
@@ -51,6 +52,7 @@ namespace CleanArchitecture.Service.Security
         private readonly IRepository<RoomEntity> _roomRepo = roomRepo;
         private readonly IRepository<OfflineSessionEntity> _sessionRepo = sessionRepo;
         private readonly IRepository<TeacherAssistantEntity> _assistantLinkRepo = assistantLinkRepo;
+        private readonly IRepository<CleanArchitecture.Core.Entites.Staff.StaffPermission> _staffPermissionRepo = staffPermissionRepo;
         private readonly ICurrentUser _currentUser = currentUser;
 
         private int? _callerUserId;
@@ -62,6 +64,43 @@ namespace CleanArchitecture.Service.Security
         public Guid CallerId => _currentUser.Id;
 
         public bool IsSelfUser(Guid userId) => userId != Guid.Empty && userId == _currentUser.Id;
+
+        /// <summary>
+        /// Owner passes everywhere; a teacher passes inside their own account (the existing
+        /// ownership guards still decide which courses are theirs); an assistant passes only
+        /// when a permission row gives at least the asked level. No row means no access.
+        /// </summary>
+        public async Task<bool> CanAsync(Guid userId, CleanArchitecture.Core.Entites.Staff.StaffScope scope, CleanArchitecture.Core.Entites.Staff.StaffLevel level)
+        {
+            if (userId == Guid.Empty)
+                return false;
+
+            var user = await _userRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByIdSpecefication(userId));
+
+            if (user == null || !user.IsActive)
+                return false;
+
+            if (user.IsOwner)
+                return true;
+
+            if (user.Role == CleanArchitecture.Core.Entites.Enums.UserRole.Teacher)
+                return true;
+
+            if (user.Role != CleanArchitecture.Core.Entites.Enums.UserRole.Assistant)
+                return false;
+
+            var permissions = await _staffPermissionRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Staff.Specification.ReadStaffPermissionsByUserSpecification(user.Id));
+
+            var granted = permissions
+                .Where(p => p.Scope == scope)
+                .Select(p => p.Level)
+                .DefaultIfEmpty(CleanArchitecture.Core.Entites.Staff.StaffLevel.None)
+                .Max();
+
+            return (int)granted >= (int)level && granted != CleanArchitecture.Core.Entites.Staff.StaffLevel.None;
+        }
 
         /// <summary>
         /// The photo endpoints are addressed by user id, but a student's token carries his
