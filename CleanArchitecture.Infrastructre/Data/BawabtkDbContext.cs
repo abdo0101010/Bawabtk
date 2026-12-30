@@ -52,6 +52,9 @@ namespace CleanArchitecture.Infrastructre.Data
         // Team screen: who may do what, plus the history of every change.
         public DbSet<CleanArchitecture.Core.Entites.Staff.StaffPermission> StaffPermissions { get; set; }
         public DbSet<CleanArchitecture.Core.Entites.Staff.StaffAudit> StaffAudits { get; set; }
+
+        // Platform-wide settings the admin may change (never secrets).
+        public DbSet<CleanArchitecture.Core.Entites.Platform.PlatformSetting> PlatformSettings { get; set; }
         public BawabtkDbContext(DbContextOptions<BawabtkDbContext> options) : base(options)
         {
         }

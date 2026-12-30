@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Service.Factories;
+using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.CourseLessonImplemention;
 using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
@@ -9,7 +9,7 @@ using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.CourseLessson.Create
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class CourseLessson(BawabtkFactory<CourseLessonOperationContract,CourseLessonContract> bawabtkFactory):EndpointsAsync.WithRequest<CourseLesssonRequest>.WithActionResult<CourseLesssonResponse>
     {
         private readonly BawabtkFactory<CourseLessonOperationContract, CourseLessonContract> _bawabtkFactory = bawabtkFactory;

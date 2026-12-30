@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Service.Factories;
+using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.QuestionOptionImplemention;
 using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
@@ -9,7 +9,7 @@ using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.QuestionOption.Create
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class QuestionOption(BawabtkFactory<QuestionOptionOperationContract, QuestionOptionContract> bawabtkFactory)
         : EndpointsAsync.WithRequest<QuestionOptionRequest>.WithActionResult<QuestionOptionResponse>
     {

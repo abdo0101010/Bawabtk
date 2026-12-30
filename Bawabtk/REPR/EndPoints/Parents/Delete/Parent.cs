@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites.ParentsProfile;
+using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.ParentImplemention;
 using huzcodes.Endpoints.Abstractions;
@@ -9,7 +9,7 @@ using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Parents.Delete
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class Parent(BawabtkFactory<ParentOperationContract, dynamic> bawabtkFactory) : EndpointsAsync.WithRequest<ParentRequest>.WithActionResult
     {
         private readonly BawabtkFactory<ParentOperationContract, dynamic> _bawabtkFactory = bawabtkFactory;

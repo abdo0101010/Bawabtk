@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites.Student;
+using CleanArchitecture.Core.Entites.Student;
 using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.Student;
 using huzcodes.Endpoints.Abstractions;
@@ -10,7 +10,7 @@ using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Students.Update.ParentById
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class Student(BawabtkFactory<StudentOperationContract, StudentContract> bawabtkFactory) :EndpointsAsync.WithRequest<StudentRequest>.WithActionResult
     {
       private readonly  BawabtkFactory<StudentOperationContract, StudentContract> _bawabtkFactory = bawabtkFactory;

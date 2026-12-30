@@ -1,4 +1,4 @@
-﻿using Azure.Core;
+using Azure.Core;
 using BCrypt.Net;
 using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Core.Entites.ParentsProfile.Specefication;
@@ -54,6 +54,9 @@ namespace CleanArchitecture.Service.Services.Student
 
             var specparent = new ReadByPhoneNumberSpecification(oContract.ParentWhatsAppNumber);
             var parentnumberexist = await _parentrepo.FirstOrDefaultAsync(specparent);
+
+            if (!CleanArchitecture.Service.Platform.PlatformSettingsProvider.RegistrationsOpen)
+                throw new ResultException("التسجيل مقفول حالياً. كلّم الدعم لو محتاج حساب.", (int)HttpStatusCode.BadRequest);
 
             PasswordPolicy.Ensure(oContract.Password);
 

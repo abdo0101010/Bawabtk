@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Service.Factories;
+using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.ExamResultImplemention;
 using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
@@ -10,7 +10,7 @@ using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.ExamResult.Update
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class ExamResult(BawabtkFactory<ExamResultOperationContract, ExamResultContract> bawabtkFactory) : EndpointsAsync.WithRequest<ExamResultRequest>.WithActionResult<ExamResultResponse>
     {
         private readonly BawabtkFactory<ExamResultOperationContract, ExamResultContract> _bawabtkFactory = bawabtkFactory;

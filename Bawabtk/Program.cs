@@ -66,6 +66,9 @@ builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IPaymentService, Cl
 
 // Team screen: assistants, their permissions, and the audit trail of every change.
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IStaffService, CleanArchitecture.Service.Services.Staff.StaffService>();
+
+// The admin panel: teachers, teams, payments (read only), platform settings and the change log.
+builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IAdminService, CleanArchitecture.Service.Services.Admin.AdminService>();
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IProgressService, CleanArchitecture.Service.Services.Progress.ProgressService>();
 
 // Password reset and refresh tokens (appsettings.json -> "Security").
@@ -129,6 +132,51 @@ builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.ICurrentUser, Bawab
 builder.Services.AddScoped<CleanArchitecture.Core.Interfaces.IAccessGuard, CleanArchitecture.Service.Security.AccessGuard>();
 
 var app = builder.Build();
+
+// Load the platform settings the admin can change (duration, refund text, support email,
+// registrations on/off) once at startup, so the whole app reads the saved values.
+using (var startupScope = app.Services.CreateScope())
+{
+    try
+    {
+        var settingsRepo = startupScope.ServiceProvider.GetRequiredService<
+            huzcodes.Persistence.Interfaces.Repositories.IRepository<CleanArchitecture.Core.Entites.Platform.PlatformSetting>>();
+
+        var rows = settingsRepo.ListAsync(
+            new CleanArchitecture.Core.Entites.Platform.Specification.ReadAllPlatformSettingsSpecification())
+            .GetAwaiter().GetResult();
+
+        int months = CleanArchitecture.Service.Platform.PlatformSettingsProvider.DefaultSubscriptionMonths;
+        string? refund = null;
+        string? support = null;
+        bool open = true;
+
+        foreach (var row in rows)
+        {
+            switch (row.Key)
+            {
+                case "subscriptionDurationMonths":
+                    int.TryParse(row.Value, out months);
+                    break;
+                case "refundPolicyText":
+                    refund = row.Value;
+                    break;
+                case "supportEmail":
+                    support = row.Value;
+                    break;
+                case "registrationsOpen":
+                    open = !string.Equals(row.Value, "false", StringComparison.OrdinalIgnoreCase);
+                    break;
+            }
+        }
+
+        CleanArchitecture.Service.Platform.PlatformSettingsProvider.Load(months, refund, support, open);
+    }
+    catch
+    {
+        // A missing table must not stop the site: the built-in defaults stay in place.
+    }
+}
 app.Use(async (context, next) =>
 {
     try

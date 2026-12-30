@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites;
+using CleanArchitecture.Core.Entites;
 using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Core.Entites.ParentsProfile.Specefication;
 using CleanArchitecture.Core.Entites.Student;
@@ -30,6 +30,9 @@ namespace CleanArchitecture.Service.Services.Parent
             var parentnumberexist = await _parentrepo.FirstOrDefaultAsync(specparent);
             if (parentnumberexist != null)
                 throw new ResultException("the number is exist please try with anthor number",((int)HttpStatusCode.BadRequest));
+            if (!CleanArchitecture.Service.Platform.PlatformSettingsProvider.RegistrationsOpen)
+                throw new ResultException("التسجيل مقفول حالياً. كلّم الدعم لو محتاج حساب.", (int)HttpStatusCode.BadRequest);
+
             PasswordPolicy.Ensure(oContract.Password);
             var user = new Core.Entites.Users.User(oContract.FullName, oContract.PhoneNumber, BCrypt.Net.BCrypt.HashPassword(oContract.Password), UserRole.Parent, oContract.ProfilePictureUrl, oContract.Email);
             var newuser = await _userrepo.AddAsync(user);

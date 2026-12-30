@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bawabtk.REPR.EndPoints.Staff.Audit
 {
     /// <summary>The team history: who changed whose access, and when.</summary>
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class StaffAuditLog(IStaffService staffService, IAccessGuard accessGuard)
         : EndpointsAsync.WithoutRequest.WithActionResult<List<StaffAuditResult>>
     {

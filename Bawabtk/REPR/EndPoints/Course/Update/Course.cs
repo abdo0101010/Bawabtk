@@ -1,4 +1,4 @@
-﻿using Azure.Core;
+using Azure.Core;
 using CleanArchitecture.Service.Factories;
 using Bawabtk.Security;
 using CleanArchitecture.Shared.Contract.CourseImplemention;
@@ -11,7 +11,7 @@ using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Course.Update
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class Course(BawabtkFactory<CourseOperationContract, CourseContract> bawabtkFactory) : EndpointsAsync.WithRequest<CourseRequest>.WithActionResult<List<CourseResponse>>
     {
         private readonly BawabtkFactory<CourseOperationContract, CourseContract> _bawabtkFactory = bawabtkFactory;

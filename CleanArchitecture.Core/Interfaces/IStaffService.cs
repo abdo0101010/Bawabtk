@@ -30,6 +30,8 @@ namespace CleanArchitecture.Core.Interfaces
         public string Detail { get; set; } = string.Empty;
         public int ActorUserId { get; set; }
         public int TargetUserId { get; set; }
+        public string ActorName { get; set; } = string.Empty;
+        public string TargetName { get; set; } = string.Empty;
     }
 
     /// <summary>What the team screen sends to create a staff member.</summary>
@@ -48,6 +50,14 @@ namespace CleanArchitecture.Core.Interfaces
         public StaffLevel Level { get; set; }
     }
 
+    /// <summary>What happened when the teacher asked to remove a staff member.</summary>
+    public class StaffRemoveResult
+    {
+        public bool Removed { get; set; }
+        public bool DeactivatedInstead { get; set; }
+        public string Message { get; set; } = string.Empty;
+    }
+
     public interface IStaffService
     {
         Task<List<StaffMemberResult>> ListAsync(int teacherUserId);
@@ -55,5 +65,6 @@ namespace CleanArchitecture.Core.Interfaces
         Task<StaffMemberResult> SetPermissionsAsync(int teacherUserId, Guid actorUserId, Guid staffUserId, List<StaffPermissionCommand> permissions);
         Task<StaffMemberResult> SetActiveAsync(int teacherUserId, Guid actorUserId, Guid staffUserId, bool active);
         Task<List<StaffAuditResult>> ReadAuditAsync(int teacherUserId);
+        Task<StaffRemoveResult> RemoveAsync(int teacherUserId, Guid actorUserId, Guid staffUserId);
     }
 }

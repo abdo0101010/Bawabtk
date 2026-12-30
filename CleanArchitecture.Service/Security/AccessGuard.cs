@@ -59,6 +59,9 @@ namespace CleanArchitecture.Service.Security
         private bool _callerUserIdLoaded;
 
         public bool IsTeacher => _currentUser.Role == "Teacher" || _currentUser.Role == "Assistant";
+
+        /// <summary>The platform admin: passes every role gate and every ownership check.</summary>
+        public bool IsSuperAdmin => _currentUser.Role == "SuperAdmin";
         public bool IsStudent => _currentUser.Role == "Student";
         public bool IsParent => _currentUser.Role == "Parent";
         public Guid CallerId => _currentUser.Id;
@@ -82,6 +85,9 @@ namespace CleanArchitecture.Service.Security
                 return false;
 
             if (user.IsOwner)
+                return true;
+
+            if (user.Role == CleanArchitecture.Core.Entites.Enums.UserRole.SuperAdmin)
                 return true;
 
             if (user.Role == CleanArchitecture.Core.Entites.Enums.UserRole.Teacher)
@@ -132,6 +138,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsCourseAsync(Guid courseGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (courseGuid == Guid.Empty) return false;
 
             var course = await _courseRepo.FirstOrDefaultAsync(
@@ -142,6 +151,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsModuleAsync(Guid moduleGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (moduleGuid == Guid.Empty) return false;
 
             var module = await _moduleRepo.FirstOrDefaultAsync(
@@ -152,6 +164,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsLessonAsync(Guid lessonGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (lessonGuid == Guid.Empty) return false;
 
             var lesson = await _lessonRepo.FirstOrDefaultAsync(
@@ -162,6 +177,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsExamAsync(Guid examGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (examGuid == Guid.Empty) return false;
 
             var exam = await _examRepo.FirstOrDefaultAsync(
@@ -172,6 +190,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsQuestionAsync(Guid questionGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (questionGuid == Guid.Empty) return false;
 
             var question = await _questionRepo.FirstOrDefaultAsync(
@@ -182,6 +203,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsOptionAsync(Guid optionGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (optionGuid == Guid.Empty) return false;
 
             var option = await _optionRepo.FirstOrDefaultAsync(
@@ -192,6 +216,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsResultAsync(Guid examResultGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (examResultGuid == Guid.Empty) return false;
 
             var result = await _resultRepo.FirstOrDefaultAsync(
@@ -248,6 +275,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsCenterAsync(Guid centerGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (!IsTeacher || centerGuid == Guid.Empty) return false;
 
             var center = await _centerRepo.FirstOrDefaultAsync(
@@ -258,6 +288,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsRoomAsync(Guid roomGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (!IsTeacher || roomGuid == Guid.Empty) return false;
 
             var room = await _roomRepo.FirstOrDefaultAsync(
@@ -268,6 +301,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsSessionAsync(Guid sessionGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (!IsTeacher || sessionGuid == Guid.Empty) return false;
 
             var session = await _sessionRepo.FirstOrDefaultAsync(
@@ -278,6 +314,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherOwnsAssistantLinkAsync(Guid teacherAssistantGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (!IsTeacher || teacherAssistantGuid == Guid.Empty) return false;
 
             var link = await _assistantLinkRepo.FirstOrDefaultAsync(
@@ -288,6 +327,9 @@ namespace CleanArchitecture.Service.Security
 
         public async Task<bool> TeacherTeachesStudentAsync(Guid studentProfileGuid)
         {
+            // The platform admin is not limited to one teacher's data.
+            if (IsSuperAdmin) return true;
+
             if (!IsTeacher || studentProfileGuid == Guid.Empty) return false;
 
             var student = await _studentRepo.FirstOrDefaultAsync(

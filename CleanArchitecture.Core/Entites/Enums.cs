@@ -1,9 +1,9 @@
-﻿
+
 namespace CleanArchitecture.Core.Entites
 {
     public class Enums
     {
-        public enum UserRole { Teacher = 1, Assistant = 2, Student = 3, Parent = 4 }
+        public enum UserRole { Teacher = 1, Assistant = 2, Student = 3, Parent = 4, SuperAdmin = 5 }
         public enum CourseType { OnlineOnly = 1, OfflineCenterOnly = 2, Hybrid = 3 }
         public enum SubscriptionType { Online = 1, Offline = 2, Hybrid = 3 }
         public enum EnrollmentStatus { Active = 1, Expired = 2, Suspended = 3, Pending = 4 }

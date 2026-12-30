@@ -1,4 +1,4 @@
-﻿using Bawabtk.REPR.EndPoints.CourseModule.Create;
+using Bawabtk.REPR.EndPoints.CourseModule.Create;
 using CleanArchitecture.Service.Factories;
 using Bawabtk.Security;
 using CleanArchitecture.Shared.Contract.CourseModuleImplemention;
@@ -11,7 +11,7 @@ using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.CourseModule.Update
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class CourseModule(BawabtkFactory<CourseModuleOPerationContract, CourseModuleContract> bawabtkFactory) : EndpointsAsync.WithRequest<CourseModuleRequest>.WithActionResult<CourseModuleReaponse>
     {
         private readonly BawabtkFactory<CourseModuleOPerationContract, CourseModuleContract> _bawabtkFactory = bawabtkFactory;
