@@ -33,29 +33,29 @@ namespace CleanArchitecture.Service.Services.ExamSubmission
                 throw new ResultException("cannot send null request", (int)HttpStatusCode.BadRequest);
 
             if (oContract.ExamId == Guid.Empty || oContract.StudentId == Guid.Empty)
-                throw new ResultException("exam id and student id are required", (int)HttpStatusCode.BadRequest);
+                throw new ResultException("رقم الامتحان ورقم الطالب مطلوبين", (int)HttpStatusCode.BadRequest);
 
             var exam = await _examRepo.FirstOrDefaultAsync(
                 new CleanArchitecture.Core.Entites.Exams.Specification.ReadByIdWithQuestionsSpecification(oContract.ExamId));
 
             if (exam == null)
-                throw new ResultException("the exam is not found", (int)HttpStatusCode.NotFound);
+                throw new ResultException("الامتحان مش موجود", (int)HttpStatusCode.NotFound);
 
             var student = await _studentRepo.FirstOrDefaultAsync(
                 new CleanArchitecture.Core.Entites.Student.Specefication.ReadByIdSpecification(oContract.StudentId));
 
             if (student == null)
-                throw new ResultException("the student is not found", (int)HttpStatusCode.NotFound);
+                throw new ResultException("الطالب مش موجود", (int)HttpStatusCode.NotFound);
 
             if (exam.Questions == null || exam.Questions.Count == 0)
-                throw new ResultException("this exam has no questions yet", (int)HttpStatusCode.BadRequest);
+                throw new ResultException("الامتحان ده لسه مفيش فيه أسئلة", (int)HttpStatusCode.BadRequest);
 
             var previousAttempts = await _resultRepo.ListAsync(
                 new CleanArchitecture.Core.Entites.ExamResults.Specification.ReadByExamAndStudentSpecification(exam.Id, student.Id));
 
             var attemptNumber = previousAttempts.Count + 1;
             if (exam.AttemptsAllowed > 0 && attemptNumber > exam.AttemptsAllowed)
-                throw new ResultException($"this student already used the {exam.AttemptsAllowed} attempt(s) allowed for this exam", (int)HttpStatusCode.BadRequest);
+                throw new ResultException($"انت استخدمت المحاولات المسموح بها في الامتحان ده ({exam.AttemptsAllowed})", (int)HttpStatusCode.BadRequest);
 
             var submitted = ReadSubmittedAnswers(exam, oContract);
 

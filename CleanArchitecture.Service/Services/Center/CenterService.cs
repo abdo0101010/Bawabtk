@@ -23,7 +23,6 @@ namespace CleanArchitecture.Service.Services.Center
         IRepository<TeacherAssistantEntity> assistantLinkRepo,
         IRepository<UserEntity> userRepo) : ICenterService
     {
-        private const int MinAssistantPasswordLength = 6;
 
         private readonly IRepository<CenterEntity> _centerRepo = centerRepo;
         private readonly IRepository<RoomEntity> _roomRepo = roomRepo;
@@ -324,8 +323,9 @@ namespace CleanArchitecture.Service.Services.Center
             if (phoneNumber.Length == 0)
                 throw new ResultException("the assistant phone number is required", (int)HttpStatusCode.BadRequest);
 
-            if (password.Length < MinAssistantPasswordLength)
-                throw new ResultException($"the assistant password must be at least {MinAssistantPasswordLength} characters", (int)HttpStatusCode.BadRequest);
+            // One rule for every password in the product: eight characters, a letter and a digit,
+            // with the same Arabic wording the signup and reset screens show.
+            CleanArchitecture.Service.Security.PasswordPolicy.Ensure(password);
 
             var existing = await _userRepo.FirstOrDefaultAsync(
                 new CleanArchitecture.Core.Entites.Users.Specefication.ReadByPhoneSpecification(phoneNumber));
