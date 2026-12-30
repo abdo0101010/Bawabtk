@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites;
+using CleanArchitecture.Core.Entites;
 using CleanArchitecture.Core.Entites.ParentsProfile;
 using CleanArchitecture.Core.Entites.Student;
 using CleanArchitecture.Core.Entites.Users.Specefication;
@@ -48,6 +48,10 @@ namespace CleanArchitecture.Service.Services.User
             bool isPasswordValid = BCrypt.Net.BCrypt.Verify(oContract.Password, user.PasswordHash);
             if (!isPasswordValid)
                 throw new ResultException(badCredentials, (int)HttpStatusCode.Unauthorized);
+
+            // A deactivated staff member keeps their history but cannot sign in any more.
+            if (!user.IsActive)
+                throw new ResultException("الحساب متوقف. كلّم صاحب المنصة لتفعيله تاني.", (int)HttpStatusCode.Forbidden);
 
             Guid targetGuid = user._UserId;
 

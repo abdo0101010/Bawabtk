@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -27,7 +28,8 @@ namespace CleanArchitecture.Service.Services.Payment
         IRepository<PaymentEntity> paymentRepo,
         IRepository<PeriodEntity> periodRepo,
         IPaymentProvider paymentProvider,
-        PaymentSettings settings) : IPaymentService
+        PaymentSettings settings,
+        ILogger<PaymentService>? logger = null) : IPaymentService
     {
         private readonly IRepository<StudentProfileEntity> _studentRepo = studentRepo;
         private readonly IRepository<CourseEntity> _courseRepo = courseRepo;
@@ -36,6 +38,7 @@ namespace CleanArchitecture.Service.Services.Payment
         private readonly IRepository<PeriodEntity> _periodRepo = periodRepo;
         private readonly IPaymentProvider _paymentProvider = paymentProvider;
         private readonly PaymentSettings _settings = settings;
+        private readonly ILogger<PaymentService>? _logger = logger;
 
         public async Task<PaymentCheckoutResult> CheckoutAsync(Guid studentProfileGuid, Guid courseGuid)
         {
@@ -362,6 +365,7 @@ namespace CleanArchitecture.Service.Services.Payment
                 return new TeacherPaymentRow
                 {
                     PaymentId = payment._PaymentId,
+                    InvoiceNumber = InvoiceNumber(payment),
                     CourseId = enrollment?.Course?._CourseId ?? Guid.Empty,
                     CourseTitle = enrollment?.Course?.Title ?? string.Empty,
                     StudentName = enrollment?.Student?.User?.FullName ?? string.Empty,
@@ -377,6 +381,22 @@ namespace CleanArchitecture.Service.Services.Payment
             }).ToList();
 
             return log;
+        }
+
+        private static string InvoiceNumber(PaymentEntity payment)
+        {
+            if (!string.IsNullOrWhiteSpace(payment.ProviderReference))
+                return payment.ProviderReference!;
+
+            var id = payment._PaymentId.ToString();
+            return id.Length > 8 ? id.Substring(0, 8) : id;
+        }
+
+        private static string ArabicMonths(int months)
+        {
+            if (months == 1) return "شهر";
+            if (months == 2) return "شهرين";
+            return months <= 10 ? "شهور" : "شهر";
         }
 
         public async Task<List<StudentInvoiceRow>> ReadMyInvoicesAsync(Guid studentProfileGuid)
@@ -403,6 +423,7 @@ namespace CleanArchitecture.Service.Services.Payment
             return payments.Select(payment => new StudentInvoiceRow
             {
                 PaymentId = payment._PaymentId,
+                InvoiceNumber = InvoiceNumber(payment),
                 CourseId = payment.Enrollment?.Course?._CourseId ?? Guid.Empty,
                 CourseTitle = payment.Enrollment?.Course?.Title ?? string.Empty,
                 Amount = payment.Amount,
@@ -419,7 +440,7 @@ namespace CleanArchitecture.Service.Services.Payment
         {
             var months = _settings.DefaultSubscriptionMonths;
             var durationText = months > 0
-                ? $"اشتراك لمدة {months} شهر"
+                ? $"اشتراك لمدة {months} {ArabicMonths(months)}"
                 : "اشتراك بدون تاريخ انتهاء";
 
             var baseUrl = _settings.Fawaterak?.BaseUrl ?? string.Empty;
@@ -517,16 +538,22 @@ namespace CleanArchitecture.Service.Services.Payment
             }
         }
 
+        /// <summary>
+        /// Accepts a signature made with either configured key (WebhookHashKey or WebhookHashKeyAlt)
+        /// and records which one matched. TEMPORARY: when a real payment confirms which key Fawaterak
+        /// actually signs with, keep that one and remove the other.
+        /// </summary>
         private bool IsSignatureValid(string? transactionId, string? transactionKey, string? paymentMethod, string? signature)
         {
-            var secret = _settings.Fawaterak?.WebhookHashKey;
+            var primary = _settings.Fawaterak?.WebhookHashKey;
+            var alternate = _settings.Fawaterak?.WebhookHashKeyAlt;
 
-            var secretMissing = string.IsNullOrWhiteSpace(secret)
-                                || secret.StartsWith("PUT_", StringComparison.OrdinalIgnoreCase);
+            var primaryUsable = IsUsableSecret(primary);
+            var alternateUsable = IsUsableSecret(alternate);
 
-            if (secretMissing)
+            if (!primaryUsable && !alternateUsable)
             {
-                // Without the vendor key nobody can prove the call came from Fawaterak.
+                // Without a vendor key nobody can prove the call came from Fawaterak.
                 return _settings.AllowUnsignedWebhooks;
             }
 
@@ -534,13 +561,38 @@ namespace CleanArchitecture.Service.Services.Payment
                 return false;
 
             var stringToSign = $"TransactionId={transactionId}&TransactionKey={transactionKey}&PaymentMethod={paymentMethod}";
+            var given = signature.Trim().ToLowerInvariant();
 
-            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret!));
+            if (primaryUsable && SignatureMatches(primary!, stringToSign, given))
+            {
+                _logger?.LogInformation("Fawaterak webhook signature matched WebhookHashKey (primary).");
+                return true;
+            }
+
+            if (alternateUsable && SignatureMatches(alternate!, stringToSign, given))
+            {
+                _logger?.LogInformation("Fawaterak webhook signature matched WebhookHashKeyAlt (alternate).");
+                return true;
+            }
+
+            _logger?.LogWarning("Fawaterak webhook signature did not match either configured key.");
+            return false;
+        }
+
+        private static bool IsUsableSecret(string? secret)
+        {
+            return !string.IsNullOrWhiteSpace(secret)
+                   && !secret.StartsWith("PUT_", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool SignatureMatches(string secret, string stringToSign, string given)
+        {
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
             var expected = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(stringToSign))).ToLowerInvariant();
 
             return CryptographicOperations.FixedTimeEquals(
                 Encoding.UTF8.GetBytes(expected),
-                Encoding.UTF8.GetBytes(signature.Trim().ToLowerInvariant()));
+                Encoding.UTF8.GetBytes(given));
         }
 
         private DateTimeOffset? EndsAt(DateTimeOffset startsAt)

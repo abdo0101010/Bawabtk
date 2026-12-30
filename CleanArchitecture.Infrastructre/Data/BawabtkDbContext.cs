@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites;
+using CleanArchitecture.Core.Entites;
 using CleanArchitecture.Core.Entites.AttendanceRecord;
 using CleanArchitecture.Core.Entites.CourseLessons;
 using CleanArchitecture.Core.Entites.CourseModules;
@@ -48,6 +48,10 @@ namespace CleanArchitecture.Infrastructre.Data
         public DbSet<CleanArchitecture.Core.Entites.Centers.Center> Centers { get; set; }
         public DbSet<CleanArchitecture.Core.Entites.Centers.Room> Rooms { get; set; }
         public DbSet<CleanArchitecture.Core.Entites.TeacherAssistants.TeacherAssistant> TeacherAssistants { get; set; }
+
+        // Team screen: who may do what, plus the history of every change.
+        public DbSet<CleanArchitecture.Core.Entites.Staff.StaffPermission> StaffPermissions { get; set; }
+        public DbSet<CleanArchitecture.Core.Entites.Staff.StaffAudit> StaffAudits { get; set; }
         public BawabtkDbContext(DbContextOptions<BawabtkDbContext> options) : base(options)
         {
         }

@@ -28,6 +28,8 @@ namespace CleanArchitecture.Core.Entites.Payments
     public class StudentInvoiceRow
     {
         public Guid PaymentId { get; set; }
+        /// <summary>The provider invoice reference, or the first payment-id segment while no invoice exists.</summary>
+        public string InvoiceNumber { get; set; } = string.Empty;
         public Guid CourseId { get; set; }
         public string CourseTitle { get; set; } = string.Empty;
         public decimal Amount { get; set; }
@@ -55,6 +57,8 @@ namespace CleanArchitecture.Core.Entites.Payments
     public class TeacherPaymentRow
     {
         public Guid PaymentId { get; set; }
+        /// <summary>The provider invoice reference, or the first payment-id segment while no invoice exists.</summary>
+        public string InvoiceNumber { get; set; } = string.Empty;
         public Guid CourseId { get; set; }
         public string CourseTitle { get; set; } = string.Empty;
         public string StudentName { get; set; } = string.Empty;

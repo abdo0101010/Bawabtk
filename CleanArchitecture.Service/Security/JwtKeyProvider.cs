@@ -7,7 +7,7 @@ namespace CleanArchitecture.Service.Security
     /// </summary>
     public static class JwtKeyProvider
     {
-        public const string FallbackKey = "this is my custom Secret key for authentication";
+        public const string FallbackKey = "dev-only-placeholder-set-Security-JwtKey";
 
         public static string Value { get; private set; } = FallbackKey;
 

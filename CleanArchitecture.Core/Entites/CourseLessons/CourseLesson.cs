@@ -11,6 +11,9 @@ namespace CleanArchitecture.Core.Entites.CourseLessons
         public string? VideoUrl { get; set; }
         public string? PdfUrl { get; set; }
         public int DurationInMinutes { get; set; }
+        /// <summary>The real length of the lesson video in seconds. When it is known, the minutes
+        /// column is the ceiling of it, so every screen that still shows whole minutes keeps working.</summary>
+        public int DurationSeconds { get; set; }
         public int SortOrder { get; set; }
         public bool IsFreePreview { get; set; }
 
@@ -27,13 +30,15 @@ namespace CleanArchitecture.Core.Entites.CourseLessons
                             int durationInMinutes,
                             int sortOrder,
                             bool isFreePreview,
-                            Guid createdBy)
+                            Guid createdBy,
+                            int durationSeconds = 0)
         {
             _LessonId = Guid.NewGuid();
             Title = title;
             VideoUrl = videoUrl;
             PdfUrl = pdfUrl;
-            DurationInMinutes = durationInMinutes;
+            DurationSeconds = durationSeconds > 0 ? durationSeconds : durationInMinutes * 60;
+            DurationInMinutes = durationSeconds > 0 ? (durationSeconds + 59) / 60 : durationInMinutes;
             SortOrder = sortOrder;
             IsFreePreview = isFreePreview;
             CreatedBy = createdBy;
@@ -42,12 +47,13 @@ namespace CleanArchitecture.Core.Entites.CourseLessons
             ModifiedOn = DateTimeOffset.Now;
         }
         public void SetModule(CourseModule courseModule) => Module = courseModule;
-        public void Update(string title,  string? videoUrl,string? pdfUrl, int durationInMinutes, int sortOrder, bool isFreePreview)
+        public void Update(string title,  string? videoUrl,string? pdfUrl, int durationInMinutes, int sortOrder, bool isFreePreview, int durationSeconds = 0)
         {
             Title = title;
             VideoUrl = videoUrl;
             PdfUrl = pdfUrl;
-            DurationInMinutes = durationInMinutes;
+            DurationSeconds = durationSeconds > 0 ? durationSeconds : durationInMinutes * 60;
+            DurationInMinutes = durationSeconds > 0 ? (durationSeconds + 59) / 60 : durationInMinutes;
             SortOrder = sortOrder;
             IsFreePreview = isFreePreview;
         }
