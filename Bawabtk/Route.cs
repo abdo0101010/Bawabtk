@@ -54,6 +54,8 @@ namespace Bawabtk
         {
             public const string BaseUrl = "/User";
             public const string Login = BaseUrl+"/Login";
+            public const string Me = BaseUrl + "/Me";
+            public const string MyPassword = BaseUrl + "/Me/Password";
         }
         public static class AttendanceRoutes
         {
