@@ -16,6 +16,7 @@ namespace CleanArchitecture.Infrastructre.Data.Config
             builder.Property(p => p.Currency).IsRequired().HasMaxLength(3);
             builder.Property(p => p.Provider).HasMaxLength(50);
             builder.Property(p => p.ProviderReference).HasMaxLength(100);
+            builder.Property(p => p.PaymentUrl).HasMaxLength(300);
             builder.Property(p => p.FailureReason).HasMaxLength(300);
 
             builder.HasOne(p => p.Enrollment)

@@ -87,7 +87,8 @@ namespace CleanArchitecture.Service.Services.Payment
                     PaymentUrl = null,
                     Amount = 0,
                     Currency = currency,
-                    AlreadyActive = true
+                    AlreadyActive = true,
+                    Status = "active"
                 };
             }
 
@@ -102,6 +103,24 @@ namespace CleanArchitecture.Service.Services.Payment
                     Status = EnrollmentStatus.Pending
                 };
                 enrollment = await _enrollmentRepo.AddAsync(newEnrollment);
+            }
+
+            // Reuse the invoice that is still pending for this enrollment instead of creating a new one.
+            var reuseSince = DateTimeOffset.Now.AddHours(-48);
+            var pendingPayment = await _paymentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Payments.Specification.ReadPendingPaymentByEnrollmentSpecification(enrollment.Id, reuseSince));
+
+            if (pendingPayment != null && !string.IsNullOrWhiteSpace(pendingPayment.PaymentUrl))
+            {
+                return new PaymentCheckoutResult
+                {
+                    PaymentId = pendingPayment._PaymentId,
+                    PaymentUrl = pendingPayment.PaymentUrl,
+                    Amount = pendingPayment.Amount,
+                    Currency = pendingPayment.Currency,
+                    AlreadyActive = false,
+                    Status = "pending"
+                };
             }
 
             var payment = new PaymentEntity(enrollment.Id, amount, PaymentMethod.Card, createdBy, currency)
@@ -129,6 +148,7 @@ namespace CleanArchitecture.Service.Services.Payment
                 });
 
                 payment.ProviderReference = Trim(link.ProviderReference, 100);
+                payment.PaymentUrl = Trim(link.Url, 300);
                 payment.ModifiedOn = DateTimeOffset.Now;
                 await _paymentRepo.UpdateAsync(payment);
 
@@ -138,12 +158,14 @@ namespace CleanArchitecture.Service.Services.Payment
                     PaymentUrl = link.Url,
                     Amount = amount,
                     Currency = currency,
-                    AlreadyActive = false
+                    AlreadyActive = false,
+                    Status = "pending"
                 };
             }
             catch (Exception ex)
             {
                 payment.Status = PaymentStatus.Failed;
+                    payment.PaymentUrl = null;
                 payment.FailureReason = Trim(ex.Message, 300);
                 payment.ModifiedOn = DateTimeOffset.Now;
                 await _paymentRepo.UpdateAsync(payment);
@@ -196,6 +218,7 @@ namespace CleanArchitecture.Service.Services.Payment
                 if (paidAmount.HasValue && paidAmount.Value != payment.Amount)
                 {
                     payment.Status = PaymentStatus.Failed;
+                    payment.PaymentUrl = null;
                     payment.FailureReason = Trim($"the paid amount {paidAmount.Value} does not match the invoice {payment.Amount}", 300);
                     payment.ModifiedOn = DateTimeOffset.Now;
                     await _paymentRepo.UpdateAsync(payment);
@@ -205,6 +228,7 @@ namespace CleanArchitecture.Service.Services.Payment
                 }
 
                 payment.Status = PaymentStatus.Paid;
+                payment.PaymentUrl = null;
                 payment.PaidAt = DateTimeOffset.Now;
                 payment.Method = MapMethod(paymentMethod) ?? payment.Method;
                 if (!string.IsNullOrWhiteSpace(transactionKey))
@@ -253,6 +277,7 @@ namespace CleanArchitecture.Service.Services.Payment
                     return true;
 
                 payment.Status = PaymentStatus.Failed;
+                    payment.PaymentUrl = null;
                 payment.FailureReason = Trim(GetString(root, "errorMessage") ?? "the payment failed at the gateway", 300);
                 payment.ModifiedOn = DateTimeOffset.Now;
                 await _paymentRepo.UpdateAsync(payment);

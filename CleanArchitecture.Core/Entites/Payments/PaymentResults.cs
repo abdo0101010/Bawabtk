@@ -8,6 +8,8 @@ namespace CleanArchitecture.Core.Entites.Payments
         public decimal Amount { get; set; }
         public string Currency { get; set; } = "EGP";
         public bool AlreadyActive { get; set; }
+        /// <summary>pending = an invoice is waiting to be paid, active = the course is already open.</summary>
+        public string Status { get; set; } = "pending";
     }
 
     /// <summary>One row of GET /Payment/Subscriptions.</summary>

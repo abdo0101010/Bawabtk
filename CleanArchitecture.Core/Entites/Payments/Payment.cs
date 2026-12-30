@@ -12,6 +12,7 @@ namespace CleanArchitecture.Core.Entites.Payments
         public PaymentStatus Status { get; set; }
         public string? Provider { get; set; }          // e.g. Fawaterak
         public string? ProviderReference { get; set; } // invoice / transaction id from the provider
+        public string? PaymentUrl { get; set; }        // hosted checkout link, reused while the invoice is pending
         public DateTimeOffset? PaidAt { get; set; }
         public string? FailureReason { get; set; }
 
