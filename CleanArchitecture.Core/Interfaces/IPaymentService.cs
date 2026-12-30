@@ -15,5 +15,14 @@ namespace CleanArchitecture.Core.Interfaces
 
         /// <summary>The student's own subscriptions.</summary>
         Task<List<StudentSubscriptionResult>> ReadMySubscriptionsAsync(Guid studentProfileGuid);
+
+        /// <summary>The student's own invoices, including a pending one with its link.</summary>
+        Task<List<StudentInvoiceRow>> ReadMyInvoicesAsync(Guid studentProfileGuid);
+
+        /// <summary>Duration, refund terms and the gateway mode shown before paying.</summary>
+        PaymentPolicyResult ReadPolicy();
+
+        /// <summary>Every payment of the courses one teacher owns.</summary>
+        Task<TeacherPaymentLog> ReadTeacherLogAsync(int teacherUserId);
     }
 }

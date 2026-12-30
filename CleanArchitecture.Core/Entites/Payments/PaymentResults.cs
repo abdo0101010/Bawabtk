@@ -23,4 +23,57 @@ namespace CleanArchitecture.Core.Entites.Payments
         public decimal AmountPaid { get; set; }
         public bool IsActive { get; set; }
     }
+
+    /// <summary>One row of GET /Payment/MyInvoices: the student's own invoices, pending one included.</summary>
+    public class StudentInvoiceRow
+    {
+        public Guid PaymentId { get; set; }
+        public Guid CourseId { get; set; }
+        public string CourseTitle { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public string Currency { get; set; } = "EGP";
+        public string Status { get; set; } = string.Empty;
+        public string? InvoiceUrl { get; set; }
+        public DateTimeOffset CreatedOn { get; set; }
+        public DateTimeOffset? PaidAt { get; set; }
+        public string? FailureReason { get; set; }
+    }
+
+    /// <summary>GET /Payment/Policy: what a student is buying and the mode the gateway is in.</summary>
+    public class PaymentPolicyResult
+    {
+        public int SubscriptionDurationMonths { get; set; }
+        public string DurationText { get; set; } = string.Empty;
+        public string RefundPolicyText { get; set; } = string.Empty;
+        public string Currency { get; set; } = "EGP";
+        public string Provider { get; set; } = "Fawaterak";
+        public string Mode { get; set; } = "live";
+        public bool ProviderConfigured { get; set; }
+    }
+
+    /// <summary>One row of GET /Payment/Log: a payment on one of the teacher's courses.</summary>
+    public class TeacherPaymentRow
+    {
+        public Guid PaymentId { get; set; }
+        public Guid CourseId { get; set; }
+        public string CourseTitle { get; set; } = string.Empty;
+        public string StudentName { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public string Currency { get; set; } = "EGP";
+        public string Status { get; set; } = string.Empty;
+        public string? Provider { get; set; }
+        public string? InvoiceUrl { get; set; }
+        public DateTimeOffset CreatedOn { get; set; }
+        public DateTimeOffset? PaidAt { get; set; }
+        public string? FailureReason { get; set; }
+    }
+
+    /// <summary>GET /Payment/Log: the rows plus whether the gateway is wired and in which mode.</summary>
+    public class TeacherPaymentLog
+    {
+        public bool ProviderConfigured { get; set; }
+        public string Provider { get; set; } = "Fawaterak";
+        public string Mode { get; set; } = "live";
+        public List<TeacherPaymentRow> Payments { get; set; } = new();
+    }
 }
