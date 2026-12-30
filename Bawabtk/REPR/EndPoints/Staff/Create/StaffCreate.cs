@@ -16,7 +16,7 @@ namespace Bawabtk.REPR.EndPoints.Staff.Create
     }
 
     /// <summary>Adds an assistant to the teacher's team. The new account starts with no access.</summary>
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class StaffCreate(IStaffService staffService, IAccessGuard accessGuard)
         : EndpointsAsync.WithRequest<StaffCreateRequest>.WithActionResult<StaffMemberResult>
     {

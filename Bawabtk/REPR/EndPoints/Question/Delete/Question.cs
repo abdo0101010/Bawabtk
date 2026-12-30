@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Service.Factories;
+using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.QuestionImplemention;
 using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Bawabtk.REPR.EndPoints.Question.Delete
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class Question(BawabtkFactory<QuestionOperationContract,QuestionContract> bawabtkFactory): EndpointsAsync.WithRequest<QuestionRequest>.WithActionResult
     {
         private readonly BawabtkFactory<QuestionOperationContract, QuestionContract> _bawabtkFactory = bawabtkFactory;

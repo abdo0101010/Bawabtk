@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Service.Factories;
+using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.ExamResultImplemention;
 using Bawabtk.Security;
 using huzcodes.Endpoints.Abstractions;
@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Net;
 namespace Bawabtk.REPR.EndPoints.ExamResult.Delete
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class ExamResult (BawabtkFactory<ExamResultOperationContract,ExamResultContract> bawabtkFactory) : EndpointsAsync.WithRequest<ExamResultRequest>.WithActionResult
     {
         private readonly BawabtkFactory<ExamResultOperationContract, ExamResultContract> _bawabtkFactory = bawabtkFactory;

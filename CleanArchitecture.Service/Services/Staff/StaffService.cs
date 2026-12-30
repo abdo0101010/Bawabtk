@@ -21,6 +21,10 @@ namespace CleanArchitecture.Service.Services.Staff
         IRepository<StaffPermission> permissionRepo,
         IRepository<StaffAudit> auditRepo,
         IRepository<RefreshTokenEntity> refreshTokenRepo,
+        IRepository<CleanArchitecture.Core.Entites.Courses.Course> courseRepo,
+        IRepository<CleanArchitecture.Core.Entites.Enrollment.Enrollment> enrollmentRepo,
+        IRepository<CleanArchitecture.Core.Entites.Payments.Payment> paymentRepo,
+        IRepository<CleanArchitecture.Core.Entites.ExamResults.ExamResult> examResultRepo,
         ILogger<StaffService>? logger = null) : IStaffService
     {
         private readonly IRepository<UserEntity> _userRepo = userRepo;
@@ -28,6 +32,10 @@ namespace CleanArchitecture.Service.Services.Staff
         private readonly IRepository<StaffPermission> _permissionRepo = permissionRepo;
         private readonly IRepository<StaffAudit> _auditRepo = auditRepo;
         private readonly IRepository<RefreshTokenEntity> _refreshTokenRepo = refreshTokenRepo;
+        private readonly IRepository<CleanArchitecture.Core.Entites.Courses.Course> _courseRepo = courseRepo;
+        private readonly IRepository<CleanArchitecture.Core.Entites.Enrollment.Enrollment> _enrollmentRepo = enrollmentRepo;
+        private readonly IRepository<CleanArchitecture.Core.Entites.Payments.Payment> _paymentRepo = paymentRepo;
+        private readonly IRepository<CleanArchitecture.Core.Entites.ExamResults.ExamResult> _examResultRepo = examResultRepo;
         private readonly ILogger<StaffService>? _logger = logger;
 
         public async Task<List<StaffMemberResult>> ListAsync(int teacherUserId)
@@ -88,7 +96,7 @@ namespace CleanArchitecture.Service.Services.Staff
             // A new assistant starts with no permission rows at all, which means no access.
             await _auditRepo.AddAsync(new StaffAudit(
                 teacherUserId, await ResolveActorIdAsync(actorUserId), savedUser.Id,
-                StaffAuditAction.Created, "created with no permissions", actorUserId));
+                StaffAuditAction.Created, "تمت الإضافة من غير أي صلاحيات", actorUserId));
 
             return ToResult(savedUser, Enumerable.Empty<StaffPermission>());
         }
@@ -177,7 +185,7 @@ namespace CleanArchitecture.Service.Services.Staff
             await _auditRepo.AddAsync(new StaffAudit(
                 teacherUserId, actorId, staff.Id,
                 active ? StaffAuditAction.Activated : StaffAuditAction.Deactivated,
-                active ? "activated" : "deactivated and sessions revoked",
+                active ? "activated" : "تم الإيقاف وإلغاء الجلسات",
                 actorUserId));
 
             var permissions = await _permissionRepo.ListAsync(new ReadStaffPermissionsByTeacherSpecification(teacherUserId));
@@ -189,14 +197,134 @@ namespace CleanArchitecture.Service.Services.Staff
         {
             var rows = await _auditRepo.ListAsync(new ReadStaffAuditsByTeacherSpecification(teacherUserId));
 
-            return rows.Select(a => new StaffAuditResult
+            return await ToAuditResultsAsync(rows);
+        }
+
+        /// <summary>Turns audit rows into what the screen shows: who did it, to whom, and when.</summary>
+        private async Task<List<StaffAuditResult>> ToAuditResultsAsync(IEnumerable<StaffAudit> rows)
+        {
+            var list = rows.ToList();
+            var results = new List<StaffAuditResult>();
+
+            foreach (var a in list)
             {
-                CreatedOn = a.CreatedOn,
-                Action = a.Action.ToString(),
-                Detail = a.Detail,
-                ActorUserId = a.ActorUserId,
-                TargetUserId = a.TargetUserId
-            }).ToList();
+                results.Add(new StaffAuditResult
+                {
+                    CreatedOn = a.CreatedOn,
+                    Action = a.Action.ToString(),
+                    Detail = a.Detail,
+                    ActorUserId = a.ActorUserId,
+                    TargetUserId = a.TargetUserId,
+                    ActorName = await NameOfAsync(a.ActorUserId),
+                    TargetName = await NameOfAsync(a.TargetUserId)
+                });
+            }
+
+            return results;
+        }
+
+        /// <summary>The full name, or the email when there is no name. Empty when the id is unknown.</summary>
+        private async Task<string> NameOfAsync(int userId)
+        {
+            if (userId <= 0)
+                return string.Empty;
+
+            var user = await _userRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadUserRowByIdSpecification(userId));
+
+            if (user == null)
+                return string.Empty;
+
+            return string.IsNullOrWhiteSpace(user.FullName) ? (user.Email ?? string.Empty) : user.FullName;
+        }
+
+        /// <summary>
+        /// Removes a staff member. Only an assistant of this teacher, never the owner. If the
+        /// assistant ever touched real data the row stays and is deactivated instead, because
+        /// deleting it would orphan their history; either way the decision is written to the log.
+        /// </summary>
+        public async Task<StaffRemoveResult> RemoveAsync(int teacherUserId, Guid actorUserId, Guid staffUserId)
+        {
+            var staff = await LoadStaffAsync(teacherUserId, staffUserId);
+            var actorId = await ResolveActorIdAsync(actorUserId);
+
+            if (staff.IsOwner)
+                throw new ResultException("حساب صاحب المنصة مينفعش يتشال", (int)HttpStatusCode.BadRequest);
+
+            var hasRecords = await HasRecordsAsync(staff);
+
+            if (hasRecords)
+            {
+                staff.IsActive = false;
+                staff.ModifiedBy = actorUserId;
+                staff.ModifiedOn = DateTimeOffset.Now;
+                await _userRepo.UpdateAsync(staff);
+
+                await _auditRepo.AddAsync(new StaffAudit(
+                    teacherUserId, actorId, staff.Id, StaffAuditAction.Deactivated,
+                    "اترفض الحذف لأن الحساب عليه بيانات، فاتوقف بدل الحذف", actorUserId));
+
+                return new StaffRemoveResult
+                {
+                    Removed = false,
+                    DeactivatedInstead = true,
+                    Message = "الموظف ده عنده بيانات مرتبطة بيه (كورسات أو مدفوعات أو اشتراكات أو نتائج)، فاتوقف حسابه بدل ما يتمسح عشان السجل يفضل موجود"
+                };
+            }
+
+            var link = await _assistantLinkRepo.FirstOrDefaultAsync(new ReadAssistantLinkSpecification(teacherUserId, staff.Id));
+            if (link != null)
+                await _assistantLinkRepo.DeleteAsync(link);
+
+            var permissions = await _permissionRepo.ListAsync(new ReadStaffPermissionsByTeacherSpecification(teacherUserId));
+            foreach (var permission in permissions.Where(p => p.UserId == staff.Id))
+                await _permissionRepo.DeleteAsync(permission);
+
+            var tokens = await _refreshTokenRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadActiveRefreshTokensByUserIdSpecification(staff.Id));
+            foreach (var token in tokens)
+                await _refreshTokenRepo.DeleteAsync(token);
+
+            // Written before the user row goes, because the row carries the id the log points at.
+            await _auditRepo.AddAsync(new StaffAudit(
+                teacherUserId, actorId, staff.Id, StaffAuditAction.Removed,
+                "تم الحذف: مفيش بيانات مرتبطة", actorUserId));
+
+            await _userRepo.DeleteAsync(staff);
+
+            return new StaffRemoveResult
+            {
+                Removed = true,
+                DeactivatedInstead = false,
+                Message = "تم حذف الموظف"
+            };
+        }
+
+        private async Task<bool> HasRecordsAsync(UserEntity staff)
+        {
+            var byUser = staff._UserId;
+
+            var courses = await _courseRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Courses.Specification.ReadByTeacherIdSpecification(staff.Id));
+            if (courses.Count > 0)
+                return true;
+
+            var enrollments = await _enrollmentRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadByStudentIdSpecification(staff.Id));
+            if (enrollments.Count > 0)
+                return true;
+
+            var payments = await _paymentRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Staff.Specification.ReadRowsCreatedByUserSpecification<CleanArchitecture.Core.Entites.Payments.Payment>(byUser));
+            if (payments.Count > 0)
+                return true;
+
+            var results = await _examResultRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Staff.Specification.ReadRowsCreatedByUserSpecification<CleanArchitecture.Core.Entites.ExamResults.ExamResult>(byUser));
+            if (results.Count > 0)
+                return true;
+
+            return false;
         }
 
         private async Task<UserEntity> LoadStaffAsync(int teacherUserId, Guid staffUserId)

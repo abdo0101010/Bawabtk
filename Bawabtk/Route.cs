@@ -131,6 +131,20 @@ namespace Bawabtk
             public const string Permissions = BaseUrl + "/Permissions";
             public const string Active = BaseUrl + "/Active";
             public const string Audit = BaseUrl + "/Audit";
+            public const string Delete = BaseUrl + "/{UserId}";
+        }
+
+        public static class AdminRoutes
+        {
+            public const string BaseUrl = "/Admin";
+            public const string Teachers = BaseUrl + "/Teachers";
+            public const string Staff = BaseUrl + "/Staff";
+            public const string StaffActive = Staff + "/{UserId}/Active";
+            public const string StaffPermissions = Staff + "/{UserId}/Permissions";
+            public const string TeacherActive = BaseUrl + "/Teachers/{UserId}/Active";
+            public const string Payments = BaseUrl + "/Payments";
+            public const string Settings = BaseUrl + "/Settings";
+            public const string Audit = BaseUrl + "/Audit";
         }
 
         public static class ExamSubmissionRoutes

@@ -17,7 +17,7 @@ namespace Bawabtk.REPR.EndPoints.Staff.Active
     /// Turns an assistant's access off or back on. Off also revokes their sessions; the owner
     /// account can never be switched off.
     /// </summary>
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class StaffActive(IStaffService staffService, IAccessGuard accessGuard)
         : EndpointsAsync.WithRequest<StaffActiveRequest>.WithActionResult<StaffMemberResult>
     {

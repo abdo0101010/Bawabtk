@@ -1,4 +1,4 @@
-﻿using Bawabtk.Security;
+using Bawabtk.Security;
 using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.CourseImplemention;
 using CleanArchitecture.Shared.Contract.ParentImplemention;
@@ -10,7 +10,7 @@ using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Course.Create
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class Course(BawabtkFactory<CourseOperationContract, CourseContract> bawabtkFactory) :EndpointsAsync.WithRequest<CourseRequest>.WithActionResult<CourseResponse>
     {
         private readonly BawabtkFactory<CourseOperationContract, CourseContract> _bawabtkFactory = bawabtkFactory;

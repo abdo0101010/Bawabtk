@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Bawabtk.Security;
 using CleanArchitecture.Core.Entites.Staff;
 using CleanArchitecture.Core.Interfaces;
@@ -10,7 +11,12 @@ namespace Bawabtk.REPR.EndPoints.Staff.Permissions
     /// <summary>One permission the teacher wants the assistant to have.</summary>
     public class StaffPermissionItem
     {
+        // Accepts both shapes the screen may send: the number (2) and the name ("Students"),
+        // so a frontend that reads the response and sends it back does not get a 400.
+        [JsonConverter(typeof(JsonStringEnumConverter))]
         public StaffScope Scope { get; set; }
+
+        [JsonConverter(typeof(JsonStringEnumConverter))]
         public StaffLevel Level { get; set; }
     }
 
@@ -22,7 +28,7 @@ namespace Bawabtk.REPR.EndPoints.Staff.Permissions
     }
 
     /// <summary>Grants or lowers one assistant's permissions; every change is written to the audit log.</summary>
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class StaffPermissions(IStaffService staffService, IAccessGuard accessGuard)
         : EndpointsAsync.WithRequest<StaffPermissionsRequest>.WithActionResult<StaffMemberResult>
     {

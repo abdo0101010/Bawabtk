@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Bawabtk.REPR.EndPoints.Payment.Log
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class PaymentLog(IPaymentService paymentService, IAccessGuard accessGuard) : EndpointsAsync.WithoutRequest.WithActionResult<TeacherPaymentLog>
     {
         private readonly IPaymentService _paymentService = paymentService;

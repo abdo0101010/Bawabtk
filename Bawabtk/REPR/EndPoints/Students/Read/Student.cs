@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites.Student;
+using CleanArchitecture.Core.Entites.Student;
 using CleanArchitecture.Service.Factories;
 using CleanArchitecture.Shared.Contract.Student;
 using huzcodes.Endpoints.Abstractions;
@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 namespace Bawabtk.REPR.EndPoints.Students.Read
 {
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class Student(BawabtkFactory<StudentOperationContract, StudentContract> bawabtkFactory) : EndpointsAsync.WithoutRequest.WithActionResult<List<StudentResponse>>
     {
         private readonly BawabtkFactory<StudentOperationContract, StudentContract> _bawabtkFactory = bawabtkFactory;

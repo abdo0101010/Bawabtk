@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bawabtk.REPR.EndPoints.Staff.List
 {
     /// <summary>The teacher's own team: every assistant, active or not, with their permissions.</summary>
-    [Authorize(Roles = "Teacher")]
+    [Authorize(Roles = "Teacher,SuperAdmin")]
     public class StaffList(IStaffService staffService, IAccessGuard accessGuard)
         : EndpointsAsync.WithoutRequest.WithActionResult<List<StaffMemberResult>>
     {

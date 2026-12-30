@@ -26,6 +26,9 @@ namespace CleanArchitecture.Core.Entites.Staff
         Created = 1,
         PermissionsChanged = 2,
         Activated = 3,
-        Deactivated = 4
+        Deactivated = 4,
+        Removed = 5,
+        SettingsChanged = 6,
+        PaymentChanged = 7
     }
 }
