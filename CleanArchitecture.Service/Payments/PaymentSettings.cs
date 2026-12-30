@@ -13,6 +13,9 @@ namespace CleanArchitecture.Service.Payments
         /// <summary>How long a paid subscription lasts. 0 means no end date.</summary>
         public int DefaultSubscriptionMonths { get; set; }
 
+        /// <summary>The refund terms shown to the student before paying. Set by the business.</summary>
+        public string RefundPolicyText { get; set; } = string.Empty;
+
         /// <summary>
         /// Only for local testing: accepts a webhook that has no valid signature.
         /// Keep it false everywhere real money moves.

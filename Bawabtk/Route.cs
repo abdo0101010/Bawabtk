@@ -46,6 +46,9 @@
             public const string Callback = BaseUrl + "/Callback";
             public const string FailedCallback = BaseUrl + "/Callback/Failed";
             public const string MySubscriptions = BaseUrl + "/Subscriptions";
+            public const string MyInvoices = BaseUrl + "/MyInvoices";
+            public const string Policy = BaseUrl + "/Policy";
+            public const string Log = BaseUrl + "/Log";
         }
         public static class userRoutes
         {

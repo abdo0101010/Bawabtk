@@ -322,6 +322,129 @@ namespace CleanArchitecture.Service.Services.Payment
             }).ToList();
         }
 
+
+        public async Task<TeacherPaymentLog> ReadTeacherLogAsync(int teacherUserId)
+        {
+            var policy = ReadPolicy();
+            var log = new TeacherPaymentLog
+            {
+                ProviderConfigured = policy.ProviderConfigured,
+                Provider = policy.Provider,
+                Mode = policy.Mode
+            };
+
+            if (teacherUserId <= 0)
+                return log;
+
+            var courses = await _courseRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Courses.Specification.ReadByTeacherIdSpecification(teacherUserId));
+
+            if (courses.Count == 0)
+                return log;
+
+            var courseIds = courses.Select(c => c.Id).ToList();
+            var enrollments = await _enrollmentRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadByCourseIdsSpecification(courseIds));
+
+            if (enrollments.Count == 0)
+                return log;
+
+            var enrollmentIds = enrollments.Select(e => e.Id).ToList();
+            var payments = await _paymentRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Payments.Specification.ReadPaymentsByEnrollmentIdsSpecification(enrollmentIds));
+
+            var byEnrollment = enrollments.ToDictionary(e => e.Id);
+
+            log.Payments = payments.Select(payment =>
+            {
+                byEnrollment.TryGetValue(payment.EnrollmentId, out var enrollment);
+
+                return new TeacherPaymentRow
+                {
+                    PaymentId = payment._PaymentId,
+                    CourseId = enrollment?.Course?._CourseId ?? Guid.Empty,
+                    CourseTitle = enrollment?.Course?.Title ?? string.Empty,
+                    StudentName = enrollment?.Student?.User?.FullName ?? string.Empty,
+                    Amount = payment.Amount,
+                    Currency = payment.Currency,
+                    Status = payment.Status.ToString().ToLowerInvariant(),
+                    Provider = payment.Provider,
+                    InvoiceUrl = payment.PaymentUrl,
+                    CreatedOn = payment.CreatedOn,
+                    PaidAt = payment.PaidAt,
+                    FailureReason = payment.FailureReason
+                };
+            }).ToList();
+
+            return log;
+        }
+
+        public async Task<List<StudentInvoiceRow>> ReadMyInvoicesAsync(Guid studentProfileGuid)
+        {
+            if (studentProfileGuid == Guid.Empty)
+                throw new ResultException("student id is required", (int)HttpStatusCode.BadRequest);
+
+            var student = await _studentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Student.Specefication.ReadByIdSpecification(studentProfileGuid));
+
+            if (student == null)
+                throw new ResultException("the student is not found", (int)HttpStatusCode.NotFound);
+
+            var enrollments = await _enrollmentRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadByStudentIdSpecification(student.Id));
+
+            if (enrollments.Count == 0)
+                return new List<StudentInvoiceRow>();
+
+            var ids = enrollments.Select(e => e.Id).ToList();
+            var payments = await _paymentRepo.ListAsync(
+                new CleanArchitecture.Core.Entites.Payments.Specification.ReadPaymentsByEnrollmentIdsSpecification(ids));
+
+            return payments.Select(payment => new StudentInvoiceRow
+            {
+                PaymentId = payment._PaymentId,
+                CourseId = payment.Enrollment?.Course?._CourseId ?? Guid.Empty,
+                CourseTitle = payment.Enrollment?.Course?.Title ?? string.Empty,
+                Amount = payment.Amount,
+                Currency = payment.Currency,
+                Status = payment.Status.ToString().ToLowerInvariant(),
+                InvoiceUrl = payment.PaymentUrl,
+                CreatedOn = payment.CreatedOn,
+                PaidAt = payment.PaidAt,
+                FailureReason = payment.FailureReason
+            }).ToList();
+        }
+
+        public PaymentPolicyResult ReadPolicy()
+        {
+            var months = _settings.DefaultSubscriptionMonths;
+            var durationText = months > 0
+                ? $"اشتراك لمدة {months} شهر"
+                : "اشتراك بدون تاريخ انتهاء";
+
+            var baseUrl = _settings.Fawaterak?.BaseUrl ?? string.Empty;
+            var mode = baseUrl.Contains("staging", StringComparison.OrdinalIgnoreCase)
+                       || baseUrl.Contains("sandbox", StringComparison.OrdinalIgnoreCase)
+                ? "test"
+                : "live";
+
+            var configured = !string.IsNullOrWhiteSpace(_settings.Fawaterak?.ClientId)
+                             && !_settings.Fawaterak!.ClientId.StartsWith("PUT_", StringComparison.OrdinalIgnoreCase)
+                             && !string.IsNullOrWhiteSpace(_settings.Fawaterak.ClientSecret)
+                             && !_settings.Fawaterak.ClientSecret.StartsWith("PUT_", StringComparison.OrdinalIgnoreCase);
+
+            return new PaymentPolicyResult
+            {
+                SubscriptionDurationMonths = months,
+                DurationText = durationText,
+                RefundPolicyText = _settings.RefundPolicyText ?? string.Empty,
+                Currency = string.IsNullOrWhiteSpace(_settings.Currency) ? "EGP" : _settings.Currency,
+                Provider = _paymentProvider.Name,
+                Mode = mode,
+                ProviderConfigured = configured
+            };
+        }
+
         private async Task ActivateEnrollmentAsync(PaymentEntity payment)
         {
             var enrollment = await _enrollmentRepo.FirstOrDefaultAsync(
