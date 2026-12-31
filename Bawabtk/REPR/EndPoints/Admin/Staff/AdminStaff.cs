@@ -2,8 +2,10 @@ using Bawabtk.Security;
 using CleanArchitecture.Core.Entites.Staff;
 using CleanArchitecture.Core.Interfaces;
 using huzcodes.Endpoints.Abstractions;
+using huzcodes.Extensions.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Net;
 
 namespace Bawabtk.REPR.EndPoints.Admin.Staff
 {
@@ -30,8 +32,16 @@ namespace Bawabtk.REPR.EndPoints.Admin.Staff
         [FromRoute(Name = "UserId")]
         public Guid UserId { get; set; }
 
-        public int TeacherUserId { get; set; }
-        public bool Active { get; set; }
+        public int? TeacherUserId { get; set; }
+        public bool? Active { get; set; }
+        public bool? IsActive { get; set; }
+    }
+
+    public class AdminStaffActiveBody
+    {
+        public int? TeacherUserId { get; set; }
+        public bool? Active { get; set; }
+        public bool? IsActive { get; set; }
     }
 
     [Authorize(Roles = "SuperAdmin")]
@@ -43,7 +53,33 @@ namespace Bawabtk.REPR.EndPoints.Admin.Staff
 
         [HttpPost(Route.AdminRoutes.StaffActive)]
         public override async Task<ActionResult<StaffMemberResult>> HandleAsync(AdminStaffActiveRequest request, CancellationToken cancellationToken = default)
-            => Ok(await _adminService.SetStaffActiveAsync(_accessGuard.CallerId, request.TeacherUserId, request.UserId, request.Active));
+        {
+            // Same rule as the teacher switch: the route carries the user, the JSON body carries the rest.
+            var body = await JsonBody.ReadAsync<AdminStaffActiveBody>(HttpContext);
+
+            var userId = request.UserId != Guid.Empty
+                ? request.UserId
+                : Guid.TryParse(HttpContext.Request.RouteValues["UserId"]?.ToString(), out var routeId)
+                    ? routeId
+                    : Guid.Empty;
+
+            if (userId == Guid.Empty)
+                throw new ResultException("المساعد مش موجود", (int)HttpStatusCode.NotFound);
+
+            var teacherUserId = request.TeacherUserId ?? body?.TeacherUserId;
+            var active = request.IsActive ?? request.Active ?? body?.IsActive ?? body?.Active;
+
+            if (active == null && bool.TryParse(HttpContext.Request.Query["active"], out var fromQuery))
+                active = fromQuery;
+
+            if (teacherUserId == null)
+                throw new ResultException("لازم تحدد المعلم", (int)HttpStatusCode.BadRequest);
+
+            if (active == null)
+                throw new ResultException("لازم تحدد إذا كان الحساب يتفعّل أو يتوقف", (int)HttpStatusCode.BadRequest);
+
+            return Ok(await _adminService.SetStaffActiveAsync(_accessGuard.CallerId, teacherUserId.Value, userId, active.Value));
+        }
     }
 
     /// <summary>Granting or lowering one assistant's permissions, for any teacher.</summary>
@@ -52,8 +88,14 @@ namespace Bawabtk.REPR.EndPoints.Admin.Staff
         [FromRoute(Name = "UserId")]
         public Guid UserId { get; set; }
 
-        public int TeacherUserId { get; set; }
-        public List<AdminStaffPermissionItem> Permissions { get; set; } = new();
+        public int? TeacherUserId { get; set; }
+        public List<AdminStaffPermissionItem>? Permissions { get; set; }
+    }
+
+    public class AdminStaffPermissionsBody
+    {
+        public int? TeacherUserId { get; set; }
+        public List<AdminStaffPermissionItem>? Permissions { get; set; }
     }
 
     public class AdminStaffPermissionItem
@@ -75,11 +117,28 @@ namespace Bawabtk.REPR.EndPoints.Admin.Staff
         [HttpPost(Route.AdminRoutes.StaffPermissions)]
         public override async Task<ActionResult<StaffMemberResult>> HandleAsync(AdminStaffPermissionsRequest request, CancellationToken cancellationToken = default)
         {
-            var commands = request.Permissions
+            var body = await JsonBody.ReadAsync<AdminStaffPermissionsBody>(HttpContext);
+
+            var userId = request.UserId != Guid.Empty
+                ? request.UserId
+                : Guid.TryParse(HttpContext.Request.RouteValues["UserId"]?.ToString(), out var routeId)
+                    ? routeId
+                    : Guid.Empty;
+
+            if (userId == Guid.Empty)
+                throw new ResultException("المساعد مش موجود", (int)HttpStatusCode.NotFound);
+
+            var teacherUserId = request.TeacherUserId ?? body?.TeacherUserId;
+            var permissions = request.Permissions ?? body?.Permissions ?? new List<AdminStaffPermissionItem>();
+
+            if (teacherUserId == null)
+                throw new ResultException("لازم تحدد المعلم", (int)HttpStatusCode.BadRequest);
+
+            var commands = permissions
                 .Select(p => new StaffPermissionCommand { Scope = p.Scope, Level = p.Level })
                 .ToList();
 
-            return Ok(await _adminService.SetStaffPermissionsAsync(_accessGuard.CallerId, request.TeacherUserId, request.UserId, commands));
+            return Ok(await _adminService.SetStaffPermissionsAsync(_accessGuard.CallerId, teacherUserId.Value, userId, commands));
         }
     }
 }

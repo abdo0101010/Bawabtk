@@ -35,8 +35,10 @@ namespace Bawabtk.REPR.EndPoints.User.Me
         {
             var callerId = _accessGuard.CallerId;
 
+            // A student and a parent are identified in the token by their profile id, everyone else
+            // by the user id. This specification matches all three, so the call works for every role.
             var user = await _userRepo.FirstOrDefaultAsync(
-                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByIdSpecefication(callerId));
+                new CleanArchitecture.Core.Entites.Users.Specefication.ReadByGuidWithProfilesSpecification(callerId));
 
             if (user == null)
                 return Unauthorized(new { message = "الحساب مش موجود" });
