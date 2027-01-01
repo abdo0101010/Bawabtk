@@ -99,6 +99,55 @@ namespace CleanArchitecture.Service.Payments
             return new PaymentLinkResult(url!, reference);
         }
 
+        /// <summary>
+        /// POST /api/v3/getTransactionData with the intent key we stored when the checkout was
+        /// created. `paid` is 1 when the money went through, otherwise 0, and status_text says
+        /// what happened. This is what closes the hole when a webhook never arrives.
+        /// </summary>
+        public async Task<PaymentTransactionStatus?> GetTransactionStatusAsync(string providerReference, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(providerReference))
+                return null;
+
+            var options = _settings.Fawaterak ?? new FawaterakSettings();
+
+            if (!IsConfigured(options))
+                return null;
+
+            var token = await GetAccessTokenAsync(options, cancellationToken);
+
+            using var message = new HttpRequestMessage(HttpMethod.Post, $"{options.BaseUrl.TrimEnd('/')}/api/v3/getTransactionData")
+            {
+                Content = JsonContent.Create(new Dictionary<string, object?> { ["intent_key"] = providerReference })
+            };
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await Http.SendAsync(message, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            using var document = JsonDocument.Parse(raw);
+            var data = document.RootElement.TryGetProperty("data", out var inner) ? inner : document.RootElement;
+
+            var paid = false;
+            if (data.TryGetProperty("paid", out var paidElement))
+                paid = paidElement.ValueKind == JsonValueKind.Number ? paidElement.GetInt32() == 1 : paidElement.ValueKind == JsonValueKind.True;
+
+            var statusText = GetString(data, "status_text") ?? GetString(data, "status");
+
+            return new PaymentTransactionStatus(paid, statusText);
+        }
+
+        private static bool IsConfigured(FawaterakSettings options)
+        {
+            return !string.IsNullOrWhiteSpace(options.ClientId)
+                && !string.IsNullOrWhiteSpace(options.ClientSecret)
+                && !string.IsNullOrWhiteSpace(options.BaseUrl);
+        }
+
         private static void EnsureConfigured(FawaterakSettings options)
         {
             if (string.IsNullOrWhiteSpace(options.ClientId) || options.ClientId.StartsWith("PUT_", StringComparison.OrdinalIgnoreCase))

@@ -245,6 +245,89 @@ namespace CleanArchitecture.Service.Services.Payment
             }
         }
 
+        /// <summary>
+        /// The gateway is the only authority on a payment, so ask it. A webhook can be missed or
+        /// refused (a cancelled 3-D Secure attempt sends none at all), and the student is left
+        /// looking at "still confirming" for money that never left. This settles the row.
+        /// </summary>
+        public async Task<PaymentReconcileResult> ReconcileAsync(Guid callerProfileGuid, Guid paymentGuid)
+        {
+            if (paymentGuid == Guid.Empty)
+                throw new ResultException("الدفعة مش معروفة", (int)HttpStatusCode.BadRequest);
+
+            var payment = await _paymentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Payments.Specification.ReadPaymentByIdSpecification(paymentGuid));
+
+            if (payment == null)
+                throw new ResultException("الدفعة مش موجودة", (int)HttpStatusCode.NotFound);
+
+            var enrollment = await _enrollmentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Enrollment.Specefication.ReadEnrollmentByIdSpecification(payment.EnrollmentId));
+
+            if (enrollment == null)
+                throw new ResultException("الاشتراك مش موجود", (int)HttpStatusCode.NotFound);
+
+            var student = await _studentRepo.FirstOrDefaultAsync(
+                new CleanArchitecture.Core.Entites.Student.Specefication.ReadStudentRowByIdSpecification(enrollment.StudentId));
+
+            // Only the student the payment belongs to may ask about it.
+            if (student == null || student._StudentProfileId != callerProfileGuid)
+                throw new ResultException("الدفعة دي مش بتاعتك", (int)HttpStatusCode.Forbidden);
+
+            var current = Describe(payment);
+
+            // Nothing left to settle, and a paid row is never re-opened.
+            if (payment.Status != PaymentStatus.Pending)
+                return current;
+
+            var gateway = await _paymentProvider.GetTransactionStatusAsync(payment.ProviderReference ?? string.Empty);
+
+            if (gateway == null)
+                return current;
+
+            if (gateway.Paid)
+            {
+                payment.Status = PaymentStatus.Paid;
+                payment.PaymentUrl = null;
+                payment.PaidAt = DateTimeOffset.Now;
+                payment.ModifiedOn = DateTimeOffset.Now;
+                await _paymentRepo.UpdateAsync(payment);
+
+                await ActivateEnrollmentAsync(payment);
+
+                return Describe(payment);
+            }
+
+            var text = (gateway.StatusText ?? string.Empty).Trim().ToLowerInvariant();
+
+            // "unpaid" alone is not a verdict - an async method can still be on its way. Only a
+            // cancelled or declined transaction closes the row.
+            var failed = text.Contains("fail") || text.Contains("cancel") || text.Contains("declin") || text.Contains("reject");
+
+            if (failed)
+            {
+                payment.Status = PaymentStatus.Failed;
+                payment.PaymentUrl = null;
+                payment.FailureReason = Trim($"the gateway reports the payment as {gateway.StatusText}", 300);
+                payment.ModifiedOn = DateTimeOffset.Now;
+                await _paymentRepo.UpdateAsync(payment);
+            }
+
+            return Describe(payment);
+        }
+
+        private static PaymentReconcileResult Describe(PaymentEntity payment) => new()
+        {
+            PaymentId = payment._PaymentId,
+            Status = payment.Status switch
+            {
+                PaymentStatus.Paid => "paid",
+                PaymentStatus.Failed => "failed",
+                _ => "pending"
+            },
+            FailureReason = payment.FailureReason
+        };
+
         public async Task<bool> HandleFailedWebhookAsync(string rawBody)
         {
             if (string.IsNullOrWhiteSpace(rawBody))
