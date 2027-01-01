@@ -50,6 +50,11 @@ namespace Bawabtk
             public const string Policy = BaseUrl + "/Policy";
             public const string Log = BaseUrl + "/Log";
         }
+        public static class TeacherPhotoRoutes
+        {
+            public const string BaseUrl = "/Teacher";
+            public const string Photo = BaseUrl + "/Photo";
+        }
         public static class userRoutes
         {
             public const string BaseUrl = "/User";

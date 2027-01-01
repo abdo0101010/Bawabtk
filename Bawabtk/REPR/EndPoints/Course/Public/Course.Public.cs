@@ -1,4 +1,4 @@
-﻿using Bawabtk.Security;
+using Bawabtk.Security;
 using CleanArchitecture.Core.Entites.Courses.Results;
 using CleanArchitecture.Core.Interfaces;
 using huzcodes.Endpoints.Abstractions;
@@ -36,7 +36,8 @@ namespace Bawabtk.REPR.EndPoints.Course.Public
             Price = course.Price,
             GradeLevel = course.GradeLevel,
             LessonCount = course.LessonCount,
-            InstructorName = course.InstructorName
+            InstructorName = course.InstructorName,
+            InstructorPhotoUrl = course.InstructorPhotoUrl
         };
     }
 
@@ -73,6 +74,7 @@ namespace Bawabtk.REPR.EndPoints.Course.Public
                 GradeLevel = card.GradeLevel,
                 LessonCount = card.LessonCount,
                 InstructorName = card.InstructorName,
+                InstructorPhotoUrl = card.InstructorPhotoUrl,
                 Modules = detail.Modules?.Select(module => new PublicModuleResponse
                 {
                     Title = module.Title,
@@ -160,5 +162,8 @@ namespace Bawabtk.REPR.EndPoints.Course.Public
         public string GradeLevel { get; set; } = string.Empty;
         public int LessonCount { get; set; }
         public string InstructorName { get; set; } = string.Empty;
+
+        /// <summary>The teacher's photo URL, or null so the card keeps its placeholder.</summary>
+        public string? InstructorPhotoUrl { get; set; }
     }
 }

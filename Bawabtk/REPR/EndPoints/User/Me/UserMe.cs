@@ -17,6 +17,9 @@ namespace Bawabtk.REPR.EndPoints.User.Me
         public int Role { get; set; }
         public string RoleName { get; set; } = string.Empty;
         public bool IsOwner { get; set; }
+
+        /// <summary>The teacher's photo, null when he has not uploaded one.</summary>
+        public string? PhotoUrl { get; set; }
     }
 
     /// <summary>
@@ -51,7 +54,8 @@ namespace Bawabtk.REPR.EndPoints.User.Me
                 PhoneNumber = user.PhoneNumber,
                 Role = (int)user.Role,
                 RoleName = user.Role.ToString(),
-                IsOwner = user.IsOwner
+                IsOwner = user.IsOwner,
+                PhotoUrl = user.ProfilePictureUrl
             });
         }
     }

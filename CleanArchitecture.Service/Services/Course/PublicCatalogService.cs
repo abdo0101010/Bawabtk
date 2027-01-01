@@ -1,4 +1,4 @@
-﻿using CleanArchitecture.Core.Entites.Courses.Results;
+using CleanArchitecture.Core.Entites.Courses.Results;
 using static CleanArchitecture.Core.Entites.Enums;
 using CleanArchitecture.Core.Interfaces;
 using huzcodes.Persistence.Interfaces.Repositories;
@@ -203,7 +203,8 @@ namespace CleanArchitecture.Service.Services.Course
                     Price = course.Price,
                     GradeLevel = course.GradeLevel,
                     LessonCount = lessonCount,
-                    InstructorName = teacher?.FullName ?? string.Empty
+                    InstructorName = teacher?.FullName ?? string.Empty,
+                    InstructorPhotoUrl = teacher?.ProfilePictureUrl
                 };
             }).ToList();
         }

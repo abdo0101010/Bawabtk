@@ -1,4 +1,4 @@
-﻿namespace CleanArchitecture.Core.Entites.Courses.Results
+namespace CleanArchitecture.Core.Entites.Courses.Results
 {
     /// <summary>One card on the public catalogue: enough for a visitor to decide, nothing private.</summary>
     public class PublicCourseSummary
@@ -12,6 +12,9 @@
         public string GradeLevel { get; set; } = string.Empty;
         public int LessonCount { get; set; }
         public string InstructorName { get; set; } = string.Empty;
+
+        /// <summary>The teacher's photo, or null when he has not uploaded one.</summary>
+        public string? InstructorPhotoUrl { get; set; }
     }
 }
 

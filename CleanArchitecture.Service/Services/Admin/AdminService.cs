@@ -80,6 +80,7 @@ namespace CleanArchitecture.Service.Services.Admin
                     PhoneNumber = teacher.PhoneNumber,
                     IsActive = teacher.IsActive,
                     IsOwner = teacher.IsOwner,
+                    PhotoUrl = teacher.ProfilePictureUrl,
                     Courses = courses.Count,
                     Students = enrollments.Select(e => e.StudentId).Distinct().Count(),
                     Staff = staff.Count,
