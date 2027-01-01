@@ -12,6 +12,9 @@ namespace CleanArchitecture.Core.Interfaces
         public string PhoneNumber { get; set; } = string.Empty;
         public bool IsActive { get; set; }
         public bool IsOwner { get; set; }
+
+        /// <summary>The teacher's photo URL, or null so the panel keeps its placeholder.</summary>
+        public string? PhotoUrl { get; set; }
         public int Courses { get; set; }
         public int Students { get; set; }
         public int Staff { get; set; }
