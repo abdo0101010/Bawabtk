@@ -13,6 +13,12 @@ namespace CleanArchitecture.Core.Interfaces
         /// <summary>Failed webhook from the gateway. True means "accepted".</summary>
         Task<bool> HandleFailedWebhookAsync(string rawBody);
 
+        /// <summary>
+        /// Asks the gateway what really happened to one of the caller's own payments and settles
+        /// the row. This is the way out of a payment that sits pending because no webhook arrived.
+        /// </summary>
+        Task<PaymentReconcileResult> ReconcileAsync(Guid callerProfileGuid, Guid paymentGuid);
+
         /// <summary>The student's own subscriptions.</summary>
         Task<List<StudentSubscriptionResult>> ReadMySubscriptionsAsync(Guid studentProfileGuid);
 
@@ -24,5 +30,16 @@ namespace CleanArchitecture.Core.Interfaces
 
         /// <summary>Every payment of the courses one teacher owns.</summary>
         Task<TeacherPaymentLog> ReadTeacherLogAsync(int teacherUserId);
+    }
+
+    /// <summary>What the row looks like after asking the gateway.</summary>
+    public class PaymentReconcileResult
+    {
+        public Guid PaymentId { get; set; }
+
+        /// <summary>"paid", "failed" or "pending".</summary>
+        public string Status { get; set; } = "pending";
+
+        public string? FailureReason { get; set; }
     }
 }

@@ -10,6 +10,12 @@ namespace CleanArchitecture.Core.Interfaces
         string Name { get; }
 
         Task<PaymentLinkResult> CreatePaymentLinkAsync(PaymentLinkRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// What the gateway itself says about a transaction we created. Null when it cannot tell
+        /// us (unknown reference, gateway down), so the caller keeps the row as it is.
+        /// </summary>
+        Task<PaymentTransactionStatus?> GetTransactionStatusAsync(string providerReference, CancellationToken cancellationToken = default);
     }
 
     public sealed class PaymentLinkRequest
@@ -27,4 +33,7 @@ namespace CleanArchitecture.Core.Interfaces
     }
 
     public sealed record PaymentLinkResult(string Url, string? ProviderReference);
+
+    /// <summary>The gateway's own verdict on one transaction.</summary>
+    public sealed record PaymentTransactionStatus(bool Paid, string? StatusText);
 }

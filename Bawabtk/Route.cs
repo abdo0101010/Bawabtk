@@ -47,6 +47,7 @@ namespace Bawabtk
             public const string FailedCallback = BaseUrl + "/Callback/Failed";
             public const string MySubscriptions = BaseUrl + "/Subscriptions";
             public const string MyInvoices = BaseUrl + "/MyInvoices";
+            public const string Reconcile = BaseUrl + "/{PaymentId}/Reconcile";
             public const string Policy = BaseUrl + "/Policy";
             public const string Log = BaseUrl + "/Log";
         }
